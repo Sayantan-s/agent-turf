@@ -1,3 +1,8 @@
+/**
+ * Raw PCM audio helpers for the WebSocket relay transport.
+ * Capture: 16 kHz mono Int16 PCM. Playback: 24 kHz mono Int16 PCM (Gemini Live output).
+ */
+
 function float32ToInt16Pcm(samples: Float32Array): ArrayBuffer {
   const buffer = new ArrayBuffer(samples.length * 2);
   const view = new DataView(buffer);
@@ -17,11 +22,20 @@ function base64ToInt16(base64: string): Int16Array {
   return new Int16Array(bytes.buffer);
 }
 
+export function createAnalyser(context: AudioContext): AnalyserNode {
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.8;
+  return analyser;
+}
+
 export class PcmAudioRecorder {
   private context: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private processor: ScriptProcessorNode | null = null;
+  private enabled = true;
+  analyser: AnalyserNode | null = null;
 
   async start(onPcmChunk: (chunk: ArrayBuffer) => void): Promise<void> {
     if (this.context) {
@@ -39,15 +53,27 @@ export class PcmAudioRecorder {
 
     this.context = new AudioContext({ sampleRate: 16000 });
     this.source = this.context.createMediaStreamSource(this.stream);
+    this.analyser = createAnalyser(this.context);
     this.processor = this.context.createScriptProcessor(2048, 1, 1);
 
     this.processor.onaudioprocess = (event: AudioProcessingEvent) => {
-      const input = event.inputBuffer.getChannelData(0);
-      onPcmChunk(float32ToInt16Pcm(input));
+      if (!this.enabled) {
+        return;
+      }
+      onPcmChunk(float32ToInt16Pcm(event.inputBuffer.getChannelData(0)));
     };
 
+    this.source.connect(this.analyser);
     this.source.connect(this.processor);
     this.processor.connect(this.context.destination);
+  }
+
+  /** Muting keeps the mic open but stops sending frames, like a phone's mute key. */
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    for (const track of this.stream?.getAudioTracks() ?? []) {
+      track.enabled = enabled;
+    }
   }
 
   async stop(): Promise<void> {
@@ -56,16 +82,13 @@ export class PcmAudioRecorder {
       this.processor.onaudioprocess = null;
       this.processor = null;
     }
-    if (this.source) {
-      this.source.disconnect();
-      this.source = null;
+    this.source?.disconnect();
+    this.source = null;
+    this.analyser = null;
+    for (const track of this.stream?.getTracks() ?? []) {
+      track.stop();
     }
-    if (this.stream) {
-      for (const track of this.stream.getTracks()) {
-        track.stop();
-      }
-      this.stream = null;
-    }
+    this.stream = null;
     if (this.context) {
       await this.context.close();
       this.context = null;
@@ -74,27 +97,27 @@ export class PcmAudioRecorder {
 }
 
 export class PcmAudioPlayer {
-  private context: AudioContext | null = null;
+  private readonly context: AudioContext;
+  private readonly output: GainNode;
   private nextStartTime = 0;
   private activeSources = new Set<AudioBufferSourceNode>();
   private readonly sampleRate: number;
+  readonly analyser: AnalyserNode;
 
   constructor(sampleRate = 24000) {
     this.sampleRate = sampleRate;
-  }
-
-  private ensureContext(): AudioContext {
-    if (!this.context) {
-      this.context = new AudioContext({ sampleRate: this.sampleRate });
-    }
-    if (this.context.state === "suspended") {
-      void this.context.resume();
-    }
-    return this.context;
+    this.context = new AudioContext({ sampleRate });
+    this.analyser = createAnalyser(this.context);
+    this.output = this.context.createGain();
+    this.analyser.connect(this.output);
+    this.output.connect(this.context.destination);
   }
 
   enqueueBase64Pcm(base64: string): void {
-    const ctx = this.ensureContext();
+    const ctx = this.context;
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
     const pcm = base64ToInt16(base64);
     if (pcm.length === 0) {
       return;
@@ -108,7 +131,7 @@ export class PcmAudioPlayer {
 
     const source = ctx.createBufferSource();
     source.buffer = audioBuffer;
-    source.connect(ctx.destination);
+    source.connect(this.analyser);
 
     const startAt = Math.max(ctx.currentTime, this.nextStartTime);
     source.start(startAt);
@@ -120,6 +143,11 @@ export class PcmAudioPlayer {
     };
   }
 
+  setMuted(muted: boolean): void {
+    this.output.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.015);
+  }
+
+  /** Barge-in: drop everything queued so the caller is heard immediately. */
   interrupt(): void {
     for (const source of this.activeSources) {
       try {
@@ -129,16 +157,11 @@ export class PcmAudioPlayer {
       }
     }
     this.activeSources.clear();
-    if (this.context) {
-      this.nextStartTime = this.context.currentTime;
-    }
+    this.nextStartTime = this.context.currentTime;
   }
 
   async close(): Promise<void> {
     this.interrupt();
-    if (this.context) {
-      await this.context.close();
-      this.context = null;
-    }
+    await this.context.close();
   }
 }
