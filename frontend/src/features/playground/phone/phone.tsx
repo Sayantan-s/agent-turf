@@ -7,7 +7,7 @@ import { type CallStatus, isInCall } from "@/features/call/call-reducer";
 import { useCall, useCallActions } from "@/features/call/call-context";
 import { useConfig } from "@/features/config/config-context";
 import { LANGUAGE_OPTIONS } from "@/features/config/options";
-import { EASE_OUT } from "@/lib/ease";
+import { EASE_OUT, SPRING_PRESS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 import { CallButton } from "./call-button";
 import { formatDuration } from "@/lib/format";
@@ -169,22 +169,24 @@ function MicButton() {
   const { micMuted, status } = useCall();
   const { toggleMic } = useCallActions();
   return (
-    <button
+    <motion.button
       type="button"
       onClick={toggleMic}
       disabled={status !== "live"}
+      whileTap={status === "live" ? { scale: 0.95 } : undefined}
+      transition={SPRING_PRESS}
       aria-pressed={micMuted}
       aria-label="Mute microphone"
       aria-keyshortcuts="M"
       className={cn(
         "grid size-14 place-items-center rounded-full outline-none",
-        "transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.95]",
+        "transition-[background-color,color] duration-[120ms] ease-out",
         "focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40",
         micMuted ? "bg-foreground text-background" : "bg-muted text-foreground hover:bg-muted/70",
       )}
     >
       {micMuted ? <MicOff className="size-5" aria-hidden /> : <Mic className="size-5" aria-hidden />}
-    </button>
+    </motion.button>
   );
 }
 

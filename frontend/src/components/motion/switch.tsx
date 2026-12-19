@@ -5,10 +5,11 @@ import { animate, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useSound } from "@/lib/sound";
 import { toggleOffSound, toggleOnSound } from "@/lib/sounds/toggle";
+import { SPRING_TOGGLE } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
-// Heavy, deliberate thumb - high mass keeps the travel weighty without wobble.
-const THUMB_SPRING = { type: "spring", stiffness: 800, damping: 80, mass: 4 } as const;
+// Critically damped thumb: lands in ~220 ms with no wobble (was mass 4: ~420 ms, 4% overshoot).
+const THUMB_SPRING = SPRING_TOGGLE;
 
 export interface SwitchProps {
   /** Whether the switch is on. */
@@ -79,7 +80,7 @@ export function Switch({
           initial={false}
           data-state={checked ? "checked" : "unchecked"}
           className={cn(
-            "group peer inline-flex h-7 w-12 shrink-0 cursor-pointer items-center px-1 rounded-full outline-none transition-colors duration-200",
+            "group peer inline-flex h-7 w-12 shrink-0 cursor-pointer items-center px-1 rounded-full outline-none transition-colors duration-[120ms]",
             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             "disabled:cursor-not-allowed disabled:opacity-60",
             checked ? "justify-end bg-primary" : "justify-start bg-muted-foreground/60",

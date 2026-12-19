@@ -54,7 +54,7 @@ export function Textarea({ className, invalid, ...props }: ComponentProps<"texta
       aria-invalid={invalid || undefined}
       className={cn(
         "w-full resize-y rounded-field border border-border bg-card px-3 py-2.5 text-[13px] leading-relaxed text-foreground",
-        "placeholder:text-muted-foreground/70 transition-[border-color] duration-150",
+        "placeholder:text-muted-foreground/70 transition-[border-color] duration-[120ms]",
         "hover:border-foreground/15 focus-visible:border-accent/60 focus-visible:outline-none",
         "disabled:cursor-not-allowed disabled:opacity-50",
         invalid && "border-destructive/60 hover:border-destructive/60",

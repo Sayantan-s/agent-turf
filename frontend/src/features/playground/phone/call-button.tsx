@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Phone } from "lucide-react";
 import { Tooltip } from "@/components/motion/tooltip";
+import { SPRING_PRESS, SPRING_SWAP } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 export type CallButtonIntent = "call" | "hangup";
@@ -29,11 +30,11 @@ export function CallButton({ intent, label, onPress, disabled, disabledReason }:
       onClick={onPress}
       disabled={disabled}
       aria-label={label}
-      whileTap={reduce || disabled ? undefined : { scale: 0.94 }}
-      transition={{ type: "spring", duration: 0.25, bounce: 0 }}
+      whileTap={reduce || disabled ? undefined : { scale: 0.95 }}
+      transition={SPRING_PRESS}
       className={cn(
         "grid size-[72px] place-items-center rounded-full text-white outline-none",
-        "transition-[background-color,box-shadow,opacity] duration-200 ease-out",
+        "transition-[background-color,box-shadow,opacity] duration-[180ms] ease-out",
         "focus-visible:ring-4 focus-visible:ring-ring",
         "disabled:cursor-not-allowed disabled:opacity-40",
         hangup
@@ -46,7 +47,7 @@ export function CallButton({ intent, label, onPress, disabled, disabledReason }:
         className="grid place-items-center"
         initial={false}
         animate={{ rotate: hangup ? 135 : 0 }}
-        transition={reduce ? { duration: 0 } : { type: "spring", duration: 0.45, bounce: 0.15 }}
+        transition={reduce ? { duration: 0 } : { ...SPRING_SWAP, visualDuration: 0.28 }}
       >
         <Phone className="size-7" fill="currentColor" strokeWidth={0} />
       </motion.span>
