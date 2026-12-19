@@ -28,6 +28,20 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
   const routeTranscript = createTranscriptRouter(events);
   let closedLocally = false;
 
+  // The socket opening only means the relay is up; the call is answered once Gemini says so.
+  let answer!: () => void;
+  let refuse!: (error: Error) => void;
+  const answered = new Promise<void>((resolve, reject) => {
+    answer = resolve;
+    refuse = reject;
+  });
+  // Refusals after the call is answered (or abandoned) have nobody waiting on them.
+  answered.catch(() => {});
+  const answerTimeout = window.setTimeout(
+    () => refuse(new Error("Gemini didn't answer within 30 seconds.")),
+    30_000,
+  );
+
   socket.addEventListener("message", (message: MessageEvent<string>) => {
     let event: LiveServerEvent;
     try {
@@ -40,6 +54,9 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
     if (routeTranscript(event as TranscriptEvent)) return;
 
     switch (event.event_type) {
+      case "interaction.connected":
+        answer();
+        break;
       case "step.delta":
         if (event.delta?.type === "audio" && event.delta.data) {
           player.enqueueBase64Pcm(event.delta.data);
@@ -55,9 +72,12 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
       case "interaction.completed":
         if (!closedLocally) events.onRemoteEnd();
         break;
-      case "error":
-        events.onError(event.message ?? "Gemini Live reported an error.");
+      case "error": {
+        const message = event.message ?? "Gemini Live reported an error.";
+        refuse(new Error(message));
+        events.onError(message);
         break;
+      }
       default:
         break;
     }
@@ -65,6 +85,7 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
 
   socket.addEventListener("close", (close) => {
     void recorder.stop();
+    refuse(new Error(close.reason || "The relay closed before the call was answered."));
     if (closedLocally) return;
     if (close.code === 1000) events.onRemoteEnd();
     else events.onError(close.reason || `The relay closed (code ${close.code}).`);
@@ -74,11 +95,15 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
     await recorder.start((chunk) => {
       if (socket.readyState === WebSocket.OPEN) socket.send(chunk);
     });
+    await answered;
   } catch (error) {
     closedLocally = true;
     socket.close();
+    await recorder.stop();
     await player.close();
     throw error;
+  } finally {
+    window.clearTimeout(answerTimeout);
   }
 
   const send = (payload: object) => {

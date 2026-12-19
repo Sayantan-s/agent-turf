@@ -16,7 +16,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { EASE_OUT, SPRING_SWAP } from "@/lib/ease";
+import { SPRING_SWAP, SPRING_TOGGLE } from "@/lib/ease";
+import { activateOnPress, wasPressActivated } from "@/lib/press";
 import { useMessages } from "@/lib/i18n";
 import { useSound } from "@/lib/sound";
 import { selectSound } from "@/lib/sounds/select";
@@ -74,13 +75,8 @@ function useTabs() {
 
 // Settle without overshoot: a scrollable tab list would turn even a small
 // overshoot into a transient scrollbar and layout shift.
-// Scale stiffness and damping together for a quicker glide with the same feel.
-const transition: Transition = {
-  type: "spring",
-  stiffness: 245,
-  damping: 36,
-  mass: 1.2,
-};
+// Critically damped and short: ~220 ms (was ~450 ms), so the pill keeps up with the press.
+const transition: Transition = SPRING_TOGGLE;
 
 /**
  * Pass a union of tab values as `T` (or let `value` infer it) and
@@ -593,8 +589,13 @@ export function TabsTrigger({
         type="button"
         role="tab"
         aria-selected={active}
+        onPointerDown={(event) => {
+          props.onPointerDown?.(event);
+          if (!event.defaultPrevented) activateOnPress(event, () => setValue(value));
+        }}
         onClick={(event) => {
           onClick?.(event);
+          if (wasPressActivated(event)) return;
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
@@ -655,8 +656,13 @@ export function TabsTrigger({
         role="tab"
         aria-selected={active}
         data-tabs-value={value}
+        onPointerDown={(event) => {
+          props.onPointerDown?.(event);
+          if (!event.defaultPrevented) activateOnPress(event, () => setValue(value));
+        }}
         onClick={(event) => {
           onClick?.(event);
+          if (wasPressActivated(event)) return;
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
@@ -696,7 +702,6 @@ export function TabsContent({
   className?: string;
 }) {
   const { value: current, registerPanel, unregisterPanel, tabId, panelId } = useTabs();
-  const reduce = useReducedMotion();
   const active = current === value;
   useLayoutEffect(() => {
     registerPanel(value);
@@ -718,17 +723,16 @@ export function TabsContent({
     );
   }
   return (
-    <motion.div
+    // Panels swap instantly: tabs are switched constantly, and the indicator already
+    // carries the change (frequency-of-use rule).
+    <div
       {...a11y}
       // Reachable with Tab so a panel without controls can still be read.
       tabIndex={0}
       key={value}
-      initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, ease: EASE_OUT }}
       className={cn("mt-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md", className)}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

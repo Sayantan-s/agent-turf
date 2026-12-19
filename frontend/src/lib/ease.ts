@@ -7,36 +7,45 @@ export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const;
 /** CSS string form of EASE_OUT for inline style transitions. */
 export const EASE_OUT_CSS = "cubic-bezier(0.16, 1, 0.3, 1)";
 
-/** Press feedback on buttons and other tappable surfaces. */
+/*
+ * Motion vocabulary (Apple-style): springs are critically damped (bounce 0) unless a
+ * gesture carried momentum, and expressed as perceptual duration rather than
+ * stiffness/damping/mass. Measured settle times (±2%) are noted per token.
+ */
+
+/** Press feedback on buttons and other tappable surfaces. Settles in ~136 ms. */
 export const SPRING_PRESS = {
   type: "spring",
-  stiffness: 500,
-  damping: 30,
-  mass: 0.6,
+  visualDuration: 0.12,
+  bounce: 0,
 } as const;
 
-/** Content swaps - label/icon slots trading places inside a control. */
+/** Content swaps - label/icon slots trading places inside a control. ~200 ms. */
 export const SPRING_SWAP = {
   type: "spring",
-  stiffness: 460,
-  damping: 30,
-  mass: 0.55,
+  visualDuration: 0.18,
+  bounce: 0,
 } as const;
 
-/** Overlay panel entrances - modals and sheets summoned by pointer. */
+/** Overlay panel entrances - modals and sheets summoned by pointer. ~330 ms. */
 export const SPRING_PANEL = {
   type: "spring",
-  stiffness: 420,
-  damping: 40,
-  mass: 0.5,
+  visualDuration: 0.3,
+  bounce: 0,
 } as const;
 
-/** Shared-layout glides - pills, indicators and panels morphing between positions. */
+/** Shared-layout glides - pills, indicators and panels morphing between positions. ~224 ms. */
 export const SPRING_LAYOUT = {
   type: "spring",
-  stiffness: 360,
-  damping: 32,
-  mass: 0.6,
+  visualDuration: 0.2,
+  bounce: 0,
+} as const;
+
+/** Toggles - switch thumbs and segmented indicators. ~224 ms, no overshoot. */
+export const SPRING_TOGGLE = {
+  type: "spring",
+  visualDuration: 0.2,
+  bounce: 0,
 } as const;
 
 /** Cursor-follow physics for decorative mouse tracking (magnetic, tilt, dock). */

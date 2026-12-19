@@ -41,11 +41,30 @@ A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Inte
 - Browser to Gemini: binary frames are raw PCM audio. They get base64-encoded and sent as audio input. JSON frames are validated against `LiveClientMessage`, a Pydantic discriminated union on `type` in `app/schemas/interactions.py`. `_dispatch_client_message` then maps them to Gemini event types with a `match` statement. To add a new client message type, add a schema variant to the union and a `case` in the dispatcher.
 - Gemini to browser: every server event is serialized and forwarded as JSON.
 
-**Two live transports in the frontend** (`frontend/src/lib/`):
-- `webrtc.ts`: a direct browser-to-Gemini WebRTC connection (`@google/genai` `InteractionWebRTCTransport`), authenticated with an ephemeral `auth_token` that the backend mints.
-- WebSocket relay through the FastAPI bridge above, with audio handled in `audio.ts`.
+**Frontend: an inbound-call playground** (React 19, Tailwind v4, Motion). The user rings the agent the way they would place a phone call.
 
-`api.ts` holds the REST client, and `types/gemini.ts` mirrors the backend schemas. Most UI lives in `App.tsx`.
+- **UI components are beUI source code** installed with the shadcn CLI (`components.json` registers the `@beui` registry). They live in `src/components/{agents,motion}`, with their helpers in `src/lib`.
+  - Add new ones with `npx shadcn@latest add @beui/<slug>`. Don't hand-roll a widget beUI already provides.
+  - Theme tokens are at the top of `src/index.css`. The single accent is terracotta, which is also the orb's pigment. `call` and `hangup` are semantic colors only.
+  - Motion is tuned to feel like Apple's. The spring tokens live in `src/lib/ease.ts`:
+    - They use `visualDuration` with `bounce: 0`. Only add bounce where a gesture carried momentum.
+    - Pressables use `SPRING_PRESS`. Switches and segmented indicators use `SPRING_TOGGLE`.
+    - Hover and border color transitions take 120ms.
+    - Select triggers and tabs activate on mouse **pointer-down** through `src/lib/press.ts`, while touch and keyboard keep click. Reuse the helper for any new menu-like trigger.
+    - Tab panels swap instantly.
+- **`features/config/`** holds the agent settings, persisted to localStorage.
+- **`features/call/`** is the call controller:
+  - `call-reducer.ts` is the lifecycle state machine: `idle → dialing → ringing → live → ending → ended | failed`.
+  - `call-provider.tsx` owns the transport, plus the ringback and hang-up tones.
+  - `call-context.ts` splits the context into core, turns, log and actions, so the high-frequency event log never re-renders the phone.
+- **`features/call/transports/`** implements a single `CallTransport` interface twice:
+  - `webrtc.ts` connects the browser directly to Gemini with the ephemeral `auth_token`. It's lazy-loaded because it pulls in `@google/genai`.
+  - `websocket.ts` relays through the FastAPI bridge above as raw PCM, using `lib/audio.ts`. It counts as connected only after Gemini's `interaction.connected` event.
+  - Both feed `transcript-router.ts`. To add a transport, implement `CallTransport`.
+- **`gemini-live-1` waits for input**, so after connecting the provider sends a Hindi nudge that carries the `first_message`. That's what `needsOpeningNudge` is for.
+- **`features/playground/`** is the view layer: setup panel | phone (orb, controls) | inspector (transcript, events, report).
+
+`lib/api.ts` holds the REST client, and `types/gemini.ts` mirrors the backend schemas.
 
 **Credit expert prompt** (`app/prompts/`):
 - `credit_expert.md` is the system prompt template. It uses `{{user_name}}` and `{{credit_context}}` placeholders, which `credit_expert.py` fills with plain `str.replace`, not a template engine.

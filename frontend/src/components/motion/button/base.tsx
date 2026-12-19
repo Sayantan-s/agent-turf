@@ -135,7 +135,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         onClick={handleClick}
         className={cn(
           "inline-flex items-center justify-center font-medium select-none",
-          "transition-colors",
+          "transition-colors duration-[120ms]",
           "disabled:pointer-events-none disabled:opacity-50",
           ripple && "relative overflow-hidden",
           VARIANT_CLASS[variant],
@@ -198,7 +198,7 @@ export const ButtonLink = forwardRef<HTMLAnchorElement, ButtonLinkProps>(
         transition={SPRING_PRESS}
         className={cn(
           "inline-flex items-center justify-center font-medium select-none",
-          "transition-colors",
+          "transition-colors duration-[120ms]",
           VARIANT_CLASS[variant],
           SIZE_CLASS[size],
           className,

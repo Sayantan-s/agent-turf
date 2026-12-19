@@ -101,7 +101,7 @@ export function MuteToggle({
       type="button"
       aria-pressed={muted}
       aria-label={t("mute")}
-      whileTap={reduce ? undefined : { scale: 0.92 }}
+      whileTap={reduce ? undefined : { scale: 0.95 }}
       transition={SPRING_PRESS}
       onClick={(event) => {
         onClick?.(event);
@@ -113,7 +113,7 @@ export function MuteToggle({
         onMutedChange?.(next);
       }}
       className={cn(
-        "inline-flex size-10 items-center justify-center rounded-full border border-border transition-colors duration-200",
+        "inline-flex size-10 items-center justify-center rounded-full border border-border transition-colors duration-[120ms]",
         "hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         "disabled:pointer-events-none disabled:opacity-50",
         muted ? "text-muted-foreground" : "text-foreground",

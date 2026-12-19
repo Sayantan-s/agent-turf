@@ -118,7 +118,7 @@ function Composer() {
         onChange={(event) => setText(event.target.value)}
         placeholder="Type to Ayushi instead of speaking"
         aria-label="Message Ayushi"
-        className="h-10 min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-[13px] text-foreground placeholder:text-muted-foreground/70 transition-[border-color] duration-150 hover:border-foreground/15 focus-visible:border-accent/60 focus-visible:outline-none"
+        className="h-10 min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-[13px] text-foreground placeholder:text-muted-foreground/70 transition-[border-color] duration-[120ms] hover:border-foreground/15 focus-visible:border-accent/60 focus-visible:outline-none"
       />
       <Button type="submit" size="icon" className="size-10" disabled={!text.trim()} aria-label="Send">
         <ArrowUp className="size-4" aria-hidden />

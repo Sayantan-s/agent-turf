@@ -28,6 +28,7 @@ import {
 import { MENU_ITEM_CLASS, MenuItemHighlight } from "@/components/motion/menu/menu-item-highlight";
 import { EASE_OUT } from "@/lib/ease";
 import { type DismissReason, useDismiss } from "@/lib/hooks/use-dismiss";
+import { activateOnPress, wasPressActivated } from "@/lib/press";
 import { type ListboxRow, useListbox } from "@/lib/hooks/use-listbox";
 import { useSound } from "@/lib/sound";
 import { closeSound } from "@/lib/sounds/close";
@@ -39,10 +40,11 @@ import { cn } from "@/lib/utils";
 // spring suits the full reveal distance; each reader clamps its small internal
 // overshoot, so all visible endpoints settle together. Rows share a short
 // reveal so long lists have no late entries.
+// No overshoot: a menu summoned by a press has no momentum to carry (Apple default).
 const UNFOLD_SPRING = {
   type: "spring",
   visualDuration: 0.2,
-  bounce: 0.12,
+  bounce: 0,
 } as const;
 // Exits are faster than entrances: the panel folds back on a short ease.
 const UNFOLD_EXIT = { duration: 0.15, ease: EASE_OUT } as const;
@@ -50,7 +52,7 @@ const UNFOLD_EXIT = { duration: 0.15, ease: EASE_OUT } as const;
 const INSTANT = { duration: 0 } as const;
 // The trigger's label rolls when the value changes: the old one rises out,
 // faster than the new one rises in, with a 2px blur that hides the overlap.
-const LABEL_IN = { duration: 0.18, ease: EASE_OUT } as const;
+const LABEL_IN = { duration: 0.15, ease: EASE_OUT } as const;
 const LABEL_OUT = { duration: 0.12, ease: EASE_OUT } as const;
 // The trigger is a pill (half its h-10 height). The panel is rounded-2xl, the
 // radius every floating list in the library uses.
@@ -366,8 +368,15 @@ export function SelectTrigger({ className, children }: SelectTriggerProps) {
       aria-haspopup="listbox"
       aria-expanded={ctx.open}
       aria-controls={ctx.listId}
+      // Mouse opens on press, like a macOS pop-up menu; touch and keyboard keep click.
+      onPointerDown={(event) => {
+        activateOnPress(event, () => ctx.setOpen(!ctx.open, false, false));
+      }}
       // `detail` is 0 for a click the keyboard made (Enter, Space): no unfold.
-      onClick={(event) => ctx.setOpen(!ctx.open, false, event.detail === 0)}
+      onClick={(event) => {
+        if (wasPressActivated(event)) return;
+        ctx.setOpen(!ctx.open, false, event.detail === 0);
+      }}
       onKeyDown={(event) => {
         if (
           !ctx.open &&
@@ -384,7 +393,7 @@ export function SelectTrigger({ className, children }: SelectTriggerProps) {
         borderBottomRightRadius: ctx.reduce || isTop ? TRIGGER_RADIUS : nearRadius,
       }}
       className={cn(
-        "relative z-10 flex h-10 w-full items-center justify-between gap-2 border border-border bg-background px-4 text-sm text-foreground outline-none transition-colors",
+        "relative z-10 flex h-10 w-full items-center justify-between gap-2 border border-border bg-background px-4 text-sm text-foreground outline-none transition-colors duration-[120ms]",
         "hover:border-(--color-border-strong) focus-visible:ring-2 focus-visible:ring-foreground/20",
         "disabled:pointer-events-none disabled:opacity-50",
         className,
