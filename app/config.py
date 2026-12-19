@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     debug: bool = False
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    serve_frontend: bool = True
+    frontend_dist_dir: str = "frontend/dist"
 
     gemini_api_key: str | None = Field(default=None, repr=False)
     gemini_base_url: str | None = None

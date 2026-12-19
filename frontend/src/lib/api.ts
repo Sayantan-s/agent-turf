@@ -12,6 +12,12 @@ import type {
   SampleCreditContextResponse,
 } from "../types/gemini";
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
 /** A failed API call. `unresolved` lists template variables the backend couldn't fill. */
 export class ApiError extends Error {
   readonly status: number;
@@ -60,14 +66,14 @@ async function parseJsonOrThrow<T>(response: Response): Promise<T> {
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  const response = await fetch("/health");
+  const response = await fetch(apiUrl("/health"));
   return parseJsonOrThrow<HealthResponse>(response);
 }
 
 export async function createInteraction(
   payload: CreateInteractionRequest,
 ): Promise<InteractionResponse> {
-  const response = await fetch("/api/v1/interactions", {
+  const response = await fetch(apiUrl("/api/v1/interactions"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -78,7 +84,7 @@ export async function createInteraction(
 export async function createLiveSession(
   payload: CreateLiveSessionRequest,
 ): Promise<LiveSessionResponse> {
-  const response = await fetch("/api/v1/live/sessions", {
+  const response = await fetch(apiUrl("/api/v1/live/sessions"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -87,12 +93,12 @@ export async function createLiveSession(
 }
 
 export async function fetchSampleCreditContext(): Promise<SampleCreditContextResponse> {
-  const response = await fetch("/api/v1/credit-call/sample-context");
+  const response = await fetch(apiUrl("/api/v1/credit-call/sample-context"));
   return parseJsonOrThrow<SampleCreditContextResponse>(response);
 }
 
 export async function fetchPromptDefaults(): Promise<PromptDefaultsResponse> {
-  const response = await fetch("/api/v1/credit-call/defaults");
+  const response = await fetch(apiUrl("/api/v1/credit-call/defaults"));
   return parseJsonOrThrow<PromptDefaultsResponse>(response);
 }
 
@@ -101,7 +107,7 @@ export async function fetchContext(
   payload: ContextFetchRequest,
   signal?: AbortSignal,
 ): Promise<ContextFetchResponse> {
-  const response = await fetch("/api/v1/context/fetch", {
+  const response = await fetch(apiUrl("/api/v1/context/fetch"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -113,7 +119,7 @@ export async function fetchContext(
 export async function createCreditCallSession(
   payload: CreateCreditCallRequest,
 ): Promise<CreditCallSessionResponse> {
-  const response = await fetch("/api/v1/credit-call/sessions", {
+  const response = await fetch(apiUrl("/api/v1/credit-call/sessions"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -125,8 +131,12 @@ export function buildLiveWebSocketUrl(
   websocketPath: string,
   authToken?: string | null,
 ): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const url = new URL(websocketPath, `${protocol}//${window.location.host}`);
+  const baseUrl = API_BASE_URL
+    ? new URL(API_BASE_URL)
+    : new URL(`${window.location.protocol}//${window.location.host}`);
+  baseUrl.protocol = baseUrl.protocol === "https:" ? "wss:" : "ws:";
+
+  const url = new URL(websocketPath, baseUrl);
   if (authToken) {
     url.searchParams.set("auth_token", authToken);
   }
