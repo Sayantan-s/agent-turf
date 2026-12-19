@@ -111,10 +111,15 @@ export interface SampleCreditContextResponse {
   credit_context: Record<string, unknown>;
 }
 
+export type AgentGender = "female" | "male";
+
 export interface CreateCreditCallRequest {
   user_name: string;
+  agent_name?: string;
+  agent_gender?: AgentGender;
   credit_context?: Record<string, unknown>;
   first_message_template?: string;
+  system_prompt_template?: string;
   model?: string;
   voice?: string;
   language?: string;
@@ -131,6 +136,29 @@ export interface CreditCallSessionResponse {
   auth_token?: string | null;
   auth_token_expires_at?: string | null;
   user_name: string;
+  agent_name: string;
+  agent_gender: AgentGender;
   first_message: string;
   report_summary: CreditReportSummary;
+}
+
+export interface PromptDefaultsResponse {
+  agent_name: string;
+  system_prompt: string;
+  opening_lines: Record<AgentGender, string>;
+  builtins: Record<string, string>;
+}
+
+export interface ContextFetchRequest {
+  method: "GET" | "POST";
+  url: string;
+  headers: Record<string, string>;
+  body?: unknown;
+}
+
+export interface ContextFetchResponse {
+  status_code: number;
+  elapsed_ms: number;
+  size_bytes: number;
+  data: unknown;
 }

@@ -1,4 +1,6 @@
 import type {
+  ContextFetchRequest,
+  ContextFetchResponse,
   CreateCreditCallRequest,
   CreateInteractionRequest,
   CreateLiveSessionRequest,
@@ -6,21 +8,53 @@ import type {
   HealthResponse,
   InteractionResponse,
   LiveSessionResponse,
+  PromptDefaultsResponse,
   SampleCreditContextResponse,
 } from "../types/gemini";
 
+/** A failed API call. `unresolved` lists template variables the backend couldn't fill. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly unresolved: string[];
+
+  constructor(status: number, message: string, unresolved: string[] = []) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.unresolved = unresolved;
+  }
+}
+
+type ErrorDetail =
+  | string
+  | { message?: string; unresolved?: string[] }
+  | { msg?: string; loc?: (string | number)[] }[];
+
+function describeDetail(detail: ErrorDetail | undefined): { message: string | null; unresolved: string[] } {
+  if (!detail) return { message: null, unresolved: [] };
+  if (typeof detail === "string") return { message: detail, unresolved: [] };
+  if (Array.isArray(detail)) {
+    // FastAPI validation errors: [{ loc: ["body", "url"], msg: "..." }]
+    const first = detail[0];
+    const field = first?.loc?.filter((part) => part !== "body").join(".");
+    return { message: first?.msg ? (field ? `${field}: ${first.msg}` : first.msg) : null, unresolved: [] };
+  }
+  return { message: detail.message ?? null, unresolved: detail.unresolved ?? [] };
+}
+
 async function parseJsonOrThrow<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    let detail = `${response.status} ${response.statusText}`;
+    let message = `${response.status} ${response.statusText}`;
+    let unresolved: string[] = [];
     try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) {
-        detail = body.detail;
-      }
+      const body = (await response.json()) as { detail?: ErrorDetail };
+      const described = describeDetail(body.detail);
+      if (described.message) message = described.message;
+      unresolved = described.unresolved;
     } catch {
       // Keep HTTP status fallback when response is not JSON.
     }
-    throw new Error(detail);
+    throw new ApiError(response.status, message, unresolved);
   }
   return (await response.json()) as T;
 }
@@ -55,6 +89,25 @@ export async function createLiveSession(
 export async function fetchSampleCreditContext(): Promise<SampleCreditContextResponse> {
   const response = await fetch("/api/v1/credit-call/sample-context");
   return parseJsonOrThrow<SampleCreditContextResponse>(response);
+}
+
+export async function fetchPromptDefaults(): Promise<PromptDefaultsResponse> {
+  const response = await fetch("/api/v1/credit-call/defaults");
+  return parseJsonOrThrow<PromptDefaultsResponse>(response);
+}
+
+/** Fetches context JSON from a user-configured API through the backend (no CORS). */
+export async function fetchContext(
+  payload: ContextFetchRequest,
+  signal?: AbortSignal,
+): Promise<ContextFetchResponse> {
+  const response = await fetch("/api/v1/context/fetch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  return parseJsonOrThrow<ContextFetchResponse>(response);
 }
 
 export async function createCreditCallSession(

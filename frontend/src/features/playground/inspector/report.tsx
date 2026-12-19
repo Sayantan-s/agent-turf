@@ -1,5 +1,6 @@
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
+import { useCallAgentName } from "@/features/agent/use-agent-name";
 import { useCall } from "@/features/call/call-context";
 import { cn } from "@/lib/utils";
 import type { CreditIssueSummary } from "@/types/gemini";
@@ -49,11 +50,12 @@ function formatDate(value: string | null | undefined) {
 
 export function Report() {
   const { session, transport } = useCall();
+  const agentName = useCallAgentName();
 
   if (!session) {
     return (
       <EmptyState icon={<FileText />} title="No report loaded">
-        The caller&apos;s credit summary — what Ayushi is reading from — loads when a call starts.
+        The caller&apos;s credit summary — what {agentName} is reading from — loads when a call starts.
       </EmptyState>
     );
   }
@@ -93,8 +95,19 @@ export function Report() {
       ) : null}
 
       <section className="flex flex-col gap-3">
+        <h3 className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Opening line</h3>
+        <p lang="hi" className="rounded-panel border border-border bg-card p-4 text-[13px] leading-relaxed text-foreground/90">
+          {session.first_message}
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h3 className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">Session</h3>
         <dl className="grid grid-cols-[96px_1fr] gap-x-4 gap-y-2 text-xs">
+          <dt className="text-muted-foreground">Agent</dt>
+          <dd className="truncate text-foreground/85">
+            {session.agent_name} · {session.agent_gender === "male" ? "Male" : "Female"}
+          </dd>
           <dt className="text-muted-foreground">Interaction</dt>
           <dd className="truncate font-mono text-foreground/85 select-all">{session.interaction_id}</dd>
           <dt className="text-muted-foreground">Model</dt>

@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
-from app.routers import credit_call_router, health_router, interactions_router
+from app.routers import context_router, credit_call_router, health_router, interactions_router
+from app.services.context_fetch import create_http_client
 from app.services.gemini import GeminiInteractionsService
 
 
@@ -17,10 +18,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     service = GeminiInteractionsService(settings)
     app.state.gemini_service = service
+    app.state.http_client = create_http_client()
     try:
         yield
     finally:
         await service.close()
+        await app.state.http_client.aclose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -47,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(interactions_router)
     application.include_router(credit_call_router)
+    application.include_router(context_router)
 
     return application
 

@@ -28,14 +28,17 @@ Override the proxy target with `VITE_API_TARGET`. Copy `.env.example` to `.env` 
 
 ## Architecture
 
-A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Interactions** APIs (`v1beta`). The React frontend drives text and live voice sessions. The product feature is "Ayushi", a Hindi-speaking credit-expert voice agent.
+A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Interactions** APIs (`v1beta`). The React frontend drives text and live voice sessions. The product feature is a Hindi-speaking credit-expert voice agent. Its name and gender are configurable; the default is "Ayushi", female.
 
-**App wiring** (`app/main.py`): `create_app(settings)` is a factory. The `lifespan` builds one `GeminiInteractionsService` and stores it on `app.state.gemini_service`. Routers get it via `GeminiServiceDep` (`app/dependencies.py`), which works for both HTTP and WebSocket routes. The genai client is created lazily on first `get_client()` call. `get_client()` raises `GeminiConfigurationError` when no key is set, and routers turn that into 503 (or WS close code 1008).
+**App wiring** (`app/main.py`): `create_app(settings)` is a factory. The `lifespan` builds one `GeminiInteractionsService` and stores it on `app.state.gemini_service`, plus one `httpx.AsyncClient` on `app.state.http_client` (via `HttpClientDep`). Routers get it via `GeminiServiceDep` (`app/dependencies.py`), which works for both HTTP and WebSocket routes. The genai client is created lazily on first `get_client()` call. `get_client()` raises `GeminiConfigurationError` when no key is set, and routers turn that into 503 (or WS close code 1008).
 
 **Layers:**
 - `app/services/gemini.py`: all SDK calls. SDK responses go through `serialize_sdk_object()` and then into Pydantic response models in `app/schemas/`.
 - `app/routers/interactions.py`: generic Interactions CRUD, live session creation, ephemeral auth-token mint/revoke, and the WebSocket bridge.
-- `app/routers/credit_call.py`: the Ayushi workflow. It renders the system prompt, then delegates to `create_live_session` with `store=False`.
+- `app/routers/credit_call.py`: the credit-expert workflow. It renders the system prompt and opening line, then delegates to `create_live_session` with `store=False`. An unresolved template variable returns 422 with `detail.unresolved`. `GET /defaults` serves the default templates, which the frontend editors start from.
+- `app/routers/context.py`: `POST /api/v1/context/fetch` makes a user-configured HTTP request server-side, so the browser never hits CORS.
+  - Limits: http(s) only, 15 s timeout, 2 MB cap, and the response must be JSON.
+  - Tests swap `app.state.http_client` for an `httpx.MockTransport` client.
 
 **Live WebSocket bridge** (`WS /api/v1/live/ws/{interaction_id}`): two concurrent tasks relay traffic between the browser and `client.aio.interactions.connect(id)`.
 - Browser to Gemini: binary frames are raw PCM audio. They get base64-encoded and sent as audio input. JSON frames are validated against `LiveClientMessage`, a Pydantic discriminated union on `type` in `app/schemas/interactions.py`. `_dispatch_client_message` then maps them to Gemini event types with a `match` statement. To add a new client message type, add a schema variant to the union and a `case` in the dispatcher.
@@ -52,7 +55,23 @@ A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Inte
     - Hover and border color transitions take 120ms.
     - Select triggers and tabs activate on mouse **pointer-down** through `src/lib/press.ts`, while touch and keyboard keep click. Reuse the helper for any new menu-like trigger.
     - Tab panels swap instantly.
-- **`features/config/`** holds the agent settings, persisted to localStorage.
+- **Providers nest in `App.tsx`** in dependency order: `Config → ContextData → Prompt → Call`. Each one exposes `{ state, actions, meta }`.
+- **`features/config/`** holds the agent settings, persisted to localStorage under the `…:config:v2` key. `config-provider.tsx` migrates the v1 key.
+  - `openingLine` and `systemPrompt` are `null` while they match the defaults.
+  - Because the default opening line depends on the agent's gender, a gender switch changes it unless it was edited.
+- **`features/agent/`** handles agent identity:
+  - `agent-profiles.ts` is a `useSyncExternalStore` store of the last 8 `{name, gender, voice}` profiles. It's written when a call is placed, so typos never become suggestions.
+  - `agent-name-field.tsx` is the combobox that suggests them.
+  - Hindi verbs agree with the speaker, so the gender drives both the prompt grammar and the default greeting.
+- **`features/context/`** resolves the context JSON from the sample, pasted JSON or an API request.
+  - The last API response is kept under its own localStorage key, so the 2 MB cap never bloats the config.
+  - `resolveForCall()` re-fetches the API during dialing when `refetchOnCall` is on.
+- **`features/prompt/`** holds the Prompt Studio: a wide drawer with a TipTap editor where `{{variables}}` are atomic pills.
+  - `template.ts` mirrors `app/prompts/template.py`; keep the two in step.
+  - The editor holds one paragraph per line, which makes the text round trip lossless. Variables use the node's `renderText`; paste goes through `handlePaste` as plain text.
+  - `{{` opens the suggestion menu, and the `suggestion-store.ts` bridge connects that plugin to React.
+  - ProseMirror swallows Escape, so `PromptEditor` forwards it through `onEscape` while the menu is closed.
+  - The studio chunk (about 400 KB) is lazy-loaded by `lazy-prompt-studio.tsx` and preloaded on hover.
 - **`features/call/`** is the call controller:
   - `call-reducer.ts` is the lifecycle state machine: `idle → dialing → ringing → live → ending → ended | failed`.
   - `call-provider.tsx` owns the transport, plus the ringback and hang-up tones.
@@ -63,11 +82,16 @@ A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Inte
   - Both feed `transcript-router.ts`. To add a transport, implement `CallTransport`.
 - **`gemini-live-1` waits for input**, so after connecting the provider sends a Hindi nudge that carries the `first_message`. That's what `needsOpeningNudge` is for.
 - **`features/playground/`** is the view layer: setup panel | phone (orb, controls) | inspector (transcript, events, report).
+  - `use-call-readiness.ts` gives the one reason the call button is disabled.
+  - The agent's name comes from `useCallAgentName()` (the session's name) or `useConfiguredAgentName()`. Don't hard-code it.
 
 `lib/api.ts` holds the REST client, and `types/gemini.ts` mirrors the backend schemas.
 
 **Credit expert prompt** (`app/prompts/`):
-- `credit_expert.md` is the system prompt template. It uses `{{user_name}}` and `{{credit_context}}` placeholders, which `credit_expert.py` fills with plain `str.replace`, not a template engine.
+- `credit_expert.md` is the default system prompt template, and `FIRST_MESSAGE_TEMPLATES` holds one greeting per gender.
+  - `template.py` renders `{{ path }}`, where a path is a built-in (`user_name`, `agent_name`, `agent_gender`, `credit_context`) or a dot path into the context JSON (`data.accounts.0.lender`). Objects render as JSON.
+  - It's a regex, not a template engine, and unresolved paths raise `TemplateError`.
+  - Users can override both templates per call.
 - The prompt is written for voice output: Devanagari-only Hindi, numbers spelled out, no markdown. Keep that in mind when editing it.
 - If a request has no `credit_context`, the code falls back to `app/data/sample_credit_context.py`, a large sample bureau report. `summarize_credit_context()` assumes its shape: `data.credit_report_v3` and `data.priority_issues_and_resolution_current_report`.
 

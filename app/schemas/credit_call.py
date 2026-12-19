@@ -1,9 +1,9 @@
-"""Pydantic schemas for the Ayushi Credit Expert voice call endpoints."""
+"""Pydantic schemas for the credit expert voice call endpoints."""
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas.interactions import ThinkingLevel
 
@@ -44,9 +44,17 @@ class CreateCreditCallRequest(BaseModel):
         default=None,
         description="Full credit_context JSON. Uses the built-in sample report if omitted.",
     )
+    agent_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
+    ] = "Ayushi"
+    agent_gender: Literal["female", "male"] = "female"
     first_message_template: str | None = Field(
         default=None,
-        description="Optional custom greeting template supporting {{user_name}}.",
+        description="Greeting template with {{variables}}. Uses the gender default if omitted.",
+    )
+    system_prompt_template: str | None = Field(
+        default=None,
+        description="Persona prompt template with {{variables}}. Uses the default if omitted.",
     )
     model: str = "gemini-live-1"
     voice: str = "Fola"
@@ -66,5 +74,16 @@ class CreditCallSessionResponse(BaseModel):
     auth_token: str | None = None
     auth_token_expires_at: datetime | None = None
     user_name: str
+    agent_name: str
+    agent_gender: Literal["female", "male"]
     first_message: str
     report_summary: CreditReportSummary
+
+
+class PromptDefaultsResponse(BaseModel):
+    """Default templates the playground seeds its editors with."""
+
+    agent_name: str
+    system_prompt: str
+    opening_lines: dict[Literal["female", "male"], str]
+    builtins: dict[str, str]

@@ -13,6 +13,7 @@ import { MessageScroller } from "@/components/agents/message-scroller";
 import { Button } from "@/components/motion/button/base";
 import type { Turn } from "@/features/call/call-reducer";
 import { useCall, useCallActions, useCallTurns } from "@/features/call/call-context";
+import { initialOf, useCallAgentName } from "@/features/agent/use-agent-name";
 import { useConfig } from "@/features/config/config-context";
 import { formatDuration } from "@/lib/format";
 import { EmptyState } from "./empty-state";
@@ -20,21 +21,23 @@ import { EmptyState } from "./empty-state";
 const TurnRow = memo(function TurnRow({
   turn,
   callerName,
+  agentName,
   offset,
 }: {
   turn: Turn;
   callerName: string;
+  agentName: string;
   offset: string;
 }) {
   const caller = turn.speaker === "caller";
   return (
     <Message id={turn.id} from={caller ? "user" : "assistant"} animateIn>
       <MessageAvatar className={caller ? undefined : "bg-accent/15 text-accent"}>
-        {caller ? (callerName.charAt(0).toUpperCase() || "Y") : "आ"}
+        {caller ? (callerName.charAt(0).toUpperCase() || "Y") : initialOf(agentName)}
       </MessageAvatar>
       <MessageContent>
         <MessageHeader>
-          <span>{caller ? callerName || "Caller" : "Ayushi"}</span>
+          <span>{caller ? callerName || "Caller" : agentName}</span>
           <span className="tabular-nums">{offset}</span>
           {turn.typed ? (
             <span className="inline-flex items-center gap-1">
@@ -58,8 +61,10 @@ const TurnRow = memo(function TurnRow({
 
 export function Transcript() {
   const turns = useCallTurns();
-  const { status, connectedAt, dialedAt } = useCall();
+  const { status, connectedAt, dialedAt, session } = useCall();
   const { state: config } = useConfig();
+  const callerName = session?.user_name ?? config.callerName.trim();
+  const agentName = useCallAgentName();
   const origin = connectedAt ?? dialedAt ?? 0;
 
   return (
@@ -68,7 +73,7 @@ export function Transcript() {
         <EmptyState icon={<Captions />} title={status === "live" ? "Listening…" : "No conversation yet"}>
           {status === "live"
             ? "Captions show up as soon as either side speaks."
-            : "Live captions for both sides appear here once Ayushi picks up."}
+            : `Live captions for both sides appear here once ${agentName} picks up.`}
         </EmptyState>
       ) : (
         <MessageScroller
@@ -83,7 +88,8 @@ export function Transcript() {
               <TurnRow
                 key={turn.id}
                 turn={turn}
-                callerName={config.callerName.trim()}
+                callerName={callerName}
+                agentName={agentName}
                 offset={formatDuration(Math.max(0, turn.at - origin))}
               />
             ))}
@@ -101,6 +107,7 @@ export function Transcript() {
 /** Type to the agent mid-call: handy for testing edge cases without speaking. */
 function Composer() {
   const { sendText } = useCallActions();
+  const agentName = useCallAgentName();
   const [text, setText] = useState("");
 
   return (
@@ -116,8 +123,8 @@ function Composer() {
       <input
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder="Type to Ayushi instead of speaking"
-        aria-label="Message Ayushi"
+        placeholder={`Type to ${agentName} instead of speaking`}
+        aria-label={`Message ${agentName}`}
         className="h-10 min-w-0 flex-1 rounded-full border border-border bg-card px-4 text-[13px] text-foreground placeholder:text-muted-foreground/70 transition-[border-color] duration-[120ms] hover:border-foreground/15 focus-visible:border-accent/60 focus-visible:outline-none"
       />
       <Button type="submit" size="icon" className="size-10" disabled={!text.trim()} aria-label="Send">

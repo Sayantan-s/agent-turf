@@ -1,3 +1,4 @@
+import { LazyPromptStudio } from "@/features/prompt/lazy-prompt-studio";
 import { Inspector } from "./inspector/inspector";
 import {
   PhoneControls,
@@ -44,6 +45,7 @@ export function Playground() {
           <Inspector />
         </aside>
       </main>
+      <LazyPromptStudio />
     </div>
   );
 }

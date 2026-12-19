@@ -1,34 +1,17 @@
 import { createContext, use } from "react";
 import type { AgentConfig } from "./options";
 
-export type ContextValidation =
-  | { ok: true; value: Record<string, unknown> | undefined }
-  | { ok: false; error: string };
-
-export function validateContext(source: AgentConfig["contextSource"], raw: string): ContextValidation {
-  if (source === "sample") return { ok: true, value: undefined };
-  const text = raw.trim();
-  if (!text) return { ok: false, error: "Paste a credit_context JSON object, or switch to the sample." };
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return { ok: false, error: "credit_context must be a JSON object." };
-    }
-    return { ok: true, value: parsed as Record<string, unknown> };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Invalid JSON." };
-  }
-}
-
 export interface ConfigContextValue {
   state: AgentConfig;
   actions: {
     update: <K extends keyof AgentConfig>(key: K, value: AgentConfig[K]) => void;
+    /** Several fields in one render, e.g. a saved agent's name, gender and voice. */
+    patch: (values: Partial<AgentConfig>) => void;
     reset: () => void;
   };
   meta: {
-    context: ContextValidation;
     callerNameError: string | null;
+    agentNameError: string | null;
   };
 }
 

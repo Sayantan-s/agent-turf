@@ -8,9 +8,11 @@ import {
   useState,
 } from "react";
 import { toast } from "@/components/motion/animated-toast-stack";
+import { saveAgentProfile } from "@/features/agent/agent-profiles";
 import { useConfig } from "@/features/config/config-context";
 import { needsOpeningNudge } from "@/features/config/options";
-import { createCreditCallSession } from "@/lib/api";
+import { useContextData } from "@/features/context/context-data-context";
+import { ApiError, createCreditCallSession } from "@/lib/api";
 import { playHangupTone, startRingback } from "@/lib/tones";
 import {
   ActionsContext,
@@ -29,8 +31,12 @@ async function loadConnector(kind: TransportKind): Promise<(options: ConnectOpti
   return (await import("./transports/websocket")).connectWebSocket;
 }
 
-const errorMessage = (error: unknown, fallback: string) =>
-  error instanceof Error && error.message ? error.message : fallback;
+const errorMessage = (error: unknown, fallback: string) => {
+  if (error instanceof ApiError && error.unresolved.length) {
+    return `These variables don't resolve: ${error.unresolved.map((path) => `{{${path}}}`).join(", ")}`;
+  }
+  return error instanceof Error && error.message ? error.message : fallback;
+};
 
 const micDeniedMessage = (error: unknown) =>
   error instanceof DOMException && error.name === "NotAllowedError"
@@ -41,6 +47,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const { state: config } = useConfig();
   const configRef = useRef(config);
   configRef.current = config;
+  const { actions: contextActions } = useContextData();
+  const contextActionsRef = useRef(contextActions);
+  contextActionsRef.current = contextActions;
 
   const [state, dispatch] = useReducer(callReducer, initialCallState);
   const stateRef = useRef<CallState>(state);
@@ -116,25 +125,25 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if (!audioElement) return;
 
     const cfg = configRef.current;
-    let creditContext: Record<string, unknown> | undefined;
-    if (cfg.contextSource === "custom") {
-      try {
-        creditContext = JSON.parse(cfg.customContext) as Record<string, unknown>;
-      } catch {
-        toast.error("Fix the credit_context JSON before calling");
-        return;
-      }
-    }
-
     const attempt = (attemptRef.current += 1);
     const stale = () => attempt !== attemptRef.current;
     dispatch({ type: "dial", transport: cfg.transport, at: Date.now() });
 
     try {
+      // Re-fetches the API here when asked to, so the agent reads fresh data.
+      const creditContext = await contextActionsRef.current.resolveForCall();
+      if (stale()) return;
+
+      const agentName = cfg.agentName.trim();
+      saveAgentProfile({ name: agentName, gender: cfg.agentGender, voice: cfg.voice });
+
       const session = await createCreditCallSession({
         user_name: cfg.callerName.trim(),
+        agent_name: agentName,
+        agent_gender: cfg.agentGender,
         credit_context: creditContext,
-        first_message_template: cfg.openingLine.trim() || undefined,
+        first_message_template: cfg.openingLine ?? undefined,
+        system_prompt_template: cfg.systemPrompt ?? undefined,
         model: cfg.model,
         voice: cfg.voice,
         language: cfg.language,

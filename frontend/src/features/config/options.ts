@@ -1,9 +1,27 @@
 import type { TransportKind } from "@/features/call/transports/types";
+import type { AgentGender } from "@/types/gemini";
 
+export type { AgentGender };
 export type ThinkingLevel = "minimal" | "low" | "medium" | "high";
-export type ContextSource = "sample" | "custom";
+export type ContextSource = "sample" | "paste" | "api";
+
+export interface HeaderRow {
+  id: string;
+  key: string;
+  value: string;
+}
+
+export interface ApiRequestConfig {
+  method: "GET" | "POST";
+  url: string;
+  headers: HeaderRow[];
+  /** JSON text, sent with POST only. */
+  body: string;
+}
 
 export interface AgentConfig {
+  agentName: string;
+  agentGender: AgentGender;
   callerName: string;
   model: string;
   voice: string;
@@ -12,13 +30,23 @@ export interface AgentConfig {
   transport: TransportKind;
   proactiveAudio: boolean;
   ringback: boolean;
-  /** Empty means the backend's default greeting. Supports {{user_name}}. */
-  openingLine: string;
+  /** null means the backend's default greeting for the agent's gender. */
+  openingLine: string | null;
+  /** null means the backend's default persona prompt. */
+  systemPrompt: string | null;
   contextSource: ContextSource;
-  customContext: string;
+  pastedContext: string;
+  api: ApiRequestConfig;
+  /** Fetch the API again while the call dials, so the agent reads fresh data. */
+  refetchOnCall: boolean;
 }
 
+export const DEFAULT_AGENT_NAME = "Ayushi";
+export const AGENT_NAME_MAX = 40;
+
 export const DEFAULT_CONFIG: AgentConfig = {
+  agentName: DEFAULT_AGENT_NAME,
+  agentGender: "female",
   callerName: "Rahul",
   model: "gemini-live-1",
   voice: "Fola",
@@ -27,9 +55,12 @@ export const DEFAULT_CONFIG: AgentConfig = {
   transport: "webrtc",
   proactiveAudio: false,
   ringback: true,
-  openingLine: "",
+  openingLine: null,
+  systemPrompt: null,
   contextSource: "sample",
-  customContext: "",
+  pastedContext: "",
+  api: { method: "GET", url: "", headers: [], body: "" },
+  refetchOnCall: false,
 };
 
 export const MODEL_OPTIONS = [
@@ -37,7 +68,21 @@ export const MODEL_OPTIONS = [
   { value: "gemini-live-duplex-1", label: "gemini-live-duplex-1" },
 ] as const;
 
-export const VOICE_OPTIONS = ["Fola", "Puck", "Aoede", "Charon", "Kore", "Fenrir"] as const;
+/** Each voice's register, so switching the agent's gender can suggest a matching voice. */
+export const VOICE_GENDER = {
+  Fola: "female",
+  Aoede: "female",
+  Kore: "female",
+  Puck: "male",
+  Charon: "male",
+  Fenrir: "male",
+} as const satisfies Record<string, AgentGender>;
+
+export const VOICE_OPTIONS = Object.keys(VOICE_GENDER) as (keyof typeof VOICE_GENDER)[];
+export const DEFAULT_VOICE: Record<AgentGender, string> = { female: "Fola", male: "Puck" };
+
+export const voiceGender = (voice: string): AgentGender | null =>
+  (VOICE_GENDER as Record<string, AgentGender>)[voice] ?? null;
 
 export const LANGUAGE_OPTIONS = [
   { value: "hi-IN", label: "Hindi" },

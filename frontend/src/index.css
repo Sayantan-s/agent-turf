@@ -166,3 +166,22 @@
         outline-offset: 2px;
     }
 }
+
+/* Prompt editor (TipTap): plain text with variable pills. */
+.prompt-editor-root {
+  display: flex;
+  flex-direction: column;
+}
+.prompt-editor-root > .prompt-editor {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}

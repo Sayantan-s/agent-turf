@@ -5,6 +5,8 @@ import { VoiceOrb } from "@/components/agents/voice-orb";
 import { MuteToggle } from "@/components/motion/mute-toggle";
 import { type CallStatus, isInCall } from "@/features/call/call-reducer";
 import { useCall, useCallActions } from "@/features/call/call-context";
+import { useCallReadiness } from "./use-call-readiness";
+import { useCallAgentName, useConfiguredAgentName } from "@/features/agent/use-agent-name";
 import { useConfig } from "@/features/config/config-context";
 import { LANGUAGE_OPTIONS } from "@/features/config/options";
 import { EASE_OUT, SPRING_PRESS } from "@/lib/ease";
@@ -65,6 +67,7 @@ const ORB_COLORS = ["#e8754d", "#ffe0ac", "#3a5a48"] as const;
 
 export function PhoneOrb() {
   const { status, agentAnalyser } = useCall();
+  const agentName = useCallAgentName();
   const activity = useLineActivity(status);
   const reduce = useReducedMotion();
   const resting = status === "ended" || status === "failed";
@@ -77,7 +80,7 @@ export function PhoneOrb() {
       transition={{ duration: 0.3, ease: EASE_OUT }}
     >
       <VoiceOrb
-        aria-label={status === "live" ? "Ayushi's voice" : undefined}
+        aria-label={status === "live" ? `${agentName}'s voice` : undefined}
         activity={activity}
         analyser={status === "live" ? agentAnalyser : null}
         colors={ORB_COLORS}
@@ -89,7 +92,7 @@ export function PhoneOrb() {
   );
 }
 
-function statusLine(status: CallStatus, endReason: string | null): string {
+function statusLine(status: CallStatus, endReason: string | null, agentName: string): string {
   switch (status) {
     case "idle":
       return "Tap call to ring the agent";
@@ -102,7 +105,7 @@ function statusLine(status: CallStatus, endReason: string | null): string {
     case "failed":
       return "Call failed";
     case "ended":
-      return endReason === "cancelled" ? "Call cancelled" : endReason === "agent" ? "Ayushi ended the call" : "Call ended";
+      return endReason === "cancelled" ? "Call cancelled" : endReason === "agent" ? `${agentName} ended the call` : "Call ended";
     default:
       return "";
   }
@@ -112,13 +115,17 @@ function statusLine(status: CallStatus, endReason: string | null): string {
 export function PhoneIdentity() {
   const { status, connectedAt, endReason, error } = useCall();
   const { state: config } = useConfig();
+  const callName = useCallAgentName();
+  const configuredName = useConfiguredAgentName();
+  // During a call, who it reached; otherwise who the next call will reach.
+  const agentName = isInCall(status) ? callName : configuredName;
   const language = LANGUAGE_OPTIONS.find((option) => option.value === config.language)?.label ?? config.language;
   const reduce = useReducedMotion();
   const key = status === "live" ? "live" : `${status}-${endReason ?? ""}`;
 
   return (
     <div className="flex flex-col items-center gap-1 text-center">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">Ayushi</h1>
+      <h1 className="max-w-full truncate px-4 text-[28px] leading-tight font-semibold tracking-[-0.02em]">{agentName}</h1>
       <p className="text-sm text-muted-foreground">Credit expert · {language}</p>
       <div className="mt-2 grid h-6 place-items-center text-[15px]" aria-live="polite">
         <AnimatePresence initial={false}>
@@ -134,7 +141,7 @@ export function PhoneIdentity() {
             exit={{ opacity: 0, filter: reduce ? "none" : "blur(2px)", transition: { duration: 0.12 } }}
             transition={{ duration: 0.2, ease: EASE_OUT }}
           >
-            {status === "live" && connectedAt ? <CallTimer since={connectedAt} /> : statusLine(status, endReason)}
+            {status === "live" && connectedAt ? <CallTimer since={connectedAt} /> : statusLine(status, endReason, callName)}
           </motion.span>
         </AnimatePresence>
       </div>
@@ -193,10 +200,8 @@ function MicButton() {
 export function PhoneControls() {
   const call = useCall();
   const { startCall, hangUp, toggleMic, toggleSpeaker } = useCallActions();
-  const { meta } = useConfig();
   const inCall = isInCall(call.status);
-
-  const blocked = meta.callerNameError ?? (meta.context.ok ? null : "Fix the credit_context JSON first.");
+  const blocked = useCallReadiness();
   const intent = inCall ? "hangup" : "call";
   const label =
     call.status === "live" || call.status === "ending"

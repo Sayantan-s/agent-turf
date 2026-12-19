@@ -98,3 +98,71 @@ def test_create_credit_call_session_renders_prompt_and_mints_token() -> None:
     assert "<credit_context>" in create_kwargs["system_instruction"]
     assert "राहुल" in create_kwargs["system_instruction"]
     assert '"creditBureau": "Crif"' in create_kwargs["system_instruction"]
+
+
+def _mock_gemini(app) -> SimpleNamespace:
+    expires_at = datetime.now(UTC) + timedelta(minutes=30)
+    interactions = SimpleNamespace(
+        create=AsyncMock(return_value=_FakeInteraction(id="int_002")),
+        auth_tokens=SimpleNamespace(
+            create=AsyncMock(
+                return_value=_FakeAuthToken(auth_token="auth_tokens/x", expires_at=expires_at)
+            )
+        ),
+    )
+    app.state.gemini_service._client = SimpleNamespace(
+        aio=SimpleNamespace(interactions=interactions, aclose=AsyncMock())
+    )
+    return interactions
+
+
+def test_prompt_defaults_endpoint() -> None:
+    app = create_app(Settings(_env_file=None, gemini_api_key=None))
+    with TestClient(app) as client:
+        body = client.get("/api/v1/credit-call/defaults").json()
+
+    assert body["agent_name"] == "Ayushi"
+    assert "{{agent_name}}" in body["system_prompt"]
+    assert "रहा" in body["opening_lines"]["male"]
+    assert "रही" in body["opening_lines"]["female"]
+    assert set(body["builtins"]) == {"user_name", "agent_name", "agent_gender", "credit_context"}
+
+
+def test_session_uses_custom_agent_identity_and_templates() -> None:
+    app = create_app(Settings(_env_file=None, gemini_api_key="test-key"))
+    with TestClient(app) as client:
+        interactions = _mock_gemini(app)
+        response = client.post(
+            "/api/v1/credit-call/sessions",
+            json={
+                "user_name": "राहुल",
+                "agent_name": "  Parth ",
+                "agent_gender": "male",
+                "first_message_template": (
+                    "नमस्ते {{user_name}} जी, स्कोर {{data.credit_report_v3.score}}"
+                ),
+            },
+        )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["agent_name"] == "Parth"
+    assert body["agent_gender"] == "male"
+    assert body["first_message"] == "नमस्ते राहुल जी, स्कोर 702"
+    instruction = interactions.create.await_args.kwargs["system_instruction"]
+    assert '"Parth"' in instruction
+    assert "Ayushi" not in instruction
+
+
+def test_session_returns_422_for_unresolved_variables() -> None:
+    app = create_app(Settings(_env_file=None, gemini_api_key="test-key"))
+    with TestClient(app) as client:
+        interactions = _mock_gemini(app)
+        response = client.post(
+            "/api/v1/credit-call/sessions",
+            json={"user_name": "राहुल", "system_prompt_template": "Hi {{nope.missing}}"},
+        )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["unresolved"] == ["nope.missing"]
+    interactions.create.assert_not_awaited()

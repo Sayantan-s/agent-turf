@@ -1,40 +1,82 @@
-"""Prompt templates and context helpers for the Ayushi Credit Expert voice persona."""
+"""Prompt templates and context helpers for the credit expert voice persona."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+from app.prompts.template import render_template
+
+AgentGender = Literal["female", "male"]
+
+DEFAULT_AGENT_NAME = "Ayushi"
 
 CREDIT_EXPERT_SYSTEM_TEMPLATE = (
     Path(__file__).with_name("credit_expert.md").read_text(encoding="utf-8").strip()
 )
 
-FIRST_MESSAGE_TEMPLATE = (
-    "नमस्ते! मैं आयुषी बोल रही हूँ, आपकी क्रेडिट एक्सपर्ट। "
-    "मैं आपकी क्रेडिट रिपोर्ट और स्कोर समझने में आपकी मदद करने के लिए कॉल कर रही हूँ। "
-    "क्या मैं {{user_name}} जी से बात कर रही हूँ?"
-)
+# Hindi first-person verbs agree with the speaker's gender, so each gender gets its own greeting.
+FIRST_MESSAGE_TEMPLATES: dict[AgentGender, str] = {
+    "female": (
+        "नमस्ते! मैं {{agent_name}} बोल रही हूँ, आपकी क्रेडिट एक्सपर्ट। "
+        "मैं आपकी क्रेडिट रिपोर्ट और स्कोर समझने में आपकी मदद करने के लिए कॉल कर रही हूँ। "
+        "क्या मैं {{user_name}} जी से बात कर रही हूँ?"
+    ),
+    "male": (
+        "नमस्ते! मैं {{agent_name}} बोल रहा हूँ, आपका क्रेडिट एक्सपर्ट। "
+        "मैं आपकी क्रेडिट रिपोर्ट और स्कोर समझने में आपकी मदद करने के लिए कॉल कर रहा हूँ। "
+        "क्या मैं {{user_name}} जी से बात कर रहा हूँ?"
+    ),
+}
+
+# Built-in variables available to every template, alongside paths into the context JSON.
+BUILTIN_VARIABLES: dict[str, str] = {
+    "user_name": "The caller's name the agent verifies",
+    "agent_name": "The agent's name",
+    "agent_gender": "female or male",
+    "credit_context": "The whole context JSON",
+}
+
+
+def build_template_values(
+    *,
+    user_name: str,
+    agent_name: str,
+    agent_gender: AgentGender,
+    credit_context: dict[str, Any],
+) -> dict[str, Any]:
+    """Values for the built-in variables."""
+    return {
+        "user_name": user_name.strip(),
+        "agent_name": agent_name.strip(),
+        "agent_gender": agent_gender,
+        "credit_context": credit_context,
+    }
 
 
 def build_credit_expert_first_message(
-    user_name: str,
-    custom_first_message: str | None = None,
+    *,
+    values: dict[str, Any],
+    credit_context: dict[str, Any],
+    agent_gender: AgentGender = "female",
+    template: str | None = None,
 ) -> str:
-    """Render the opening greeting for the caller."""
-    template = custom_first_message.strip() if custom_first_message else FIRST_MESSAGE_TEMPLATE
-    return template.replace("{{user_name}}", user_name.strip())
+    """Render the opening greeting; raises TemplateError on unresolved variables."""
+    source = (
+        template.strip() if template and template.strip() else FIRST_MESSAGE_TEMPLATES[agent_gender]
+    )
+    return render_template(source, values, credit_context)
 
 
 def build_credit_expert_system_instruction(
-    user_name: str,
+    *,
+    values: dict[str, Any],
     credit_context: dict[str, Any],
+    template: str | None = None,
 ) -> str:
-    """Render Ayushi's system instruction with caller name and <credit_context> JSON."""
-    serialized_context = json.dumps(credit_context, ensure_ascii=False, indent=2)
-    return CREDIT_EXPERT_SYSTEM_TEMPLATE.replace("{{user_name}}", user_name.strip()).replace(
-        "{{credit_context}}", serialized_context
-    )
+    """Render the persona prompt; raises TemplateError on unresolved variables."""
+    source = template.strip() if template and template.strip() else CREDIT_EXPERT_SYSTEM_TEMPLATE
+    return render_template(source, values, credit_context)
 
 
 def summarize_credit_context(credit_context: dict[str, Any]) -> dict[str, Any]:

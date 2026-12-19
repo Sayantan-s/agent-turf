@@ -12,7 +12,7 @@ export function SetupSection({
   aside?: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 border-t border-border px-5 py-5 first:border-t-0">
+    <section className="flex flex-col gap-3 border-t border-border px-5 py-5">
       <header className="flex items-center justify-between gap-3">
         <h3 className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
           {title}
