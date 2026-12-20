@@ -149,6 +149,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
         language: cfg.language,
         thinking_level: cfg.thinkingLevel,
         proactive_audio: cfg.proactiveAudio,
+        auto_end_call: cfg.autoEndCall,
         issue_auth_token: true,
       });
       if (stale()) return;
@@ -158,7 +159,12 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
       const connect = await loadConnector(cfg.transport);
       if (stale()) return;
-      const transport = await connect({ session, audioElement, events: makeEvents(attempt) });
+      const transport = await connect({
+        session,
+        audioElement,
+        autoEndCall: cfg.autoEndCall,
+        events: makeEvents(attempt),
+      });
       if (stale()) {
         await transport.hangUp();
         return;
@@ -172,6 +178,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       if (needsOpeningNudge(cfg.model)) {
         await transport.sendText(
           `कॉल जुड़ गई है। कृपया तुरंत अपना पहला संदेश बोलिए: ${session.first_message}`,
+          "app",
         );
         dispatch({ type: "log", entry: "opening.nudge", at: Date.now() });
       }

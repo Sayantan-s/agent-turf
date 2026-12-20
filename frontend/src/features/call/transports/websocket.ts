@@ -1,6 +1,7 @@
 import { buildLiveWebSocketUrl } from "@/lib/api";
 import { PcmAudioPlayer, PcmAudioRecorder } from "@/lib/audio";
 import type { LiveServerEvent } from "@/types/gemini";
+import { createAgentEndController, type LiveControlEvent, withAgentEnd } from "./end-call";
 import { createTranscriptRouter, type TranscriptEvent } from "./transcript-router";
 import type { CallTransport, ConnectOptions } from "./types";
 
@@ -18,15 +19,40 @@ function openSocket(url: string): Promise<WebSocket> {
  * Line relayed through the FastAPI bridge: 16 kHz PCM up as binary frames,
  * 24 kHz PCM down as base64 events.
  */
-export async function connectWebSocket({ session, events }: ConnectOptions): Promise<CallTransport> {
+export async function connectWebSocket({
+  session,
+  autoEndCall,
+  events: callEvents,
+}: ConnectOptions): Promise<CallTransport> {
   const recorder = new PcmAudioRecorder();
   const player = new PcmAudioPlayer(24000);
   const socket = await openSocket(
     buildLiveWebSocketUrl(session.websocket_path, session.auth_token),
   );
 
-  const routeTranscript = createTranscriptRouter(events);
   let closedLocally = false;
+
+  const send = (payload: object) => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+  };
+
+  const agentEnd = createAgentEndController({
+    enabled: autoEndCall,
+    onEvent: callEvents.onEvent,
+    sendResult: (callId, name, result) =>
+      send({
+        type: "function_result",
+        call_id: callId,
+        name,
+        result,
+      }),
+    isAgentAudible: () => player.getRemainingPlaybackMs() > 0,
+    onEnd: () => {
+      if (!closedLocally) callEvents.onRemoteEnd();
+    },
+  });
+  const events = withAgentEnd(callEvents, agentEnd);
+  const routeTranscript = createTranscriptRouter(events);
 
   // The socket opening only means the relay is up; the call is answered once Gemini says so.
   let answer!: () => void;
@@ -51,6 +77,7 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
       return;
     }
     events.onEvent(event.event_type);
+    agentEnd.handleEvent(event as LiveControlEvent);
     if (routeTranscript(event as TranscriptEvent)) return;
 
     switch (event.event_type) {
@@ -70,9 +97,11 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
         events.onInterrupted();
         break;
       case "interaction.completed":
+        agentEnd.cancel();
         if (!closedLocally) events.onRemoteEnd();
         break;
       case "error": {
+        agentEnd.cancel();
         const message = event.message ?? "Gemini Live reported an error.";
         refuse(new Error(message));
         events.onError(message);
@@ -84,6 +113,7 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
   });
 
   socket.addEventListener("close", (close) => {
+    agentEnd.cancel();
     void recorder.stop();
     refuse(new Error(close.reason || "The relay closed before the call was answered."));
     if (closedLocally) return;
@@ -98,6 +128,7 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
     await answered;
   } catch (error) {
     closedLocally = true;
+    agentEnd.cancel();
     socket.close();
     await recorder.stop();
     await player.close();
@@ -106,18 +137,18 @@ export async function connectWebSocket({ session, events }: ConnectOptions): Pro
     window.clearTimeout(answerTimeout);
   }
 
-  const send = (payload: object) => {
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
-  };
-
   return {
     getAgentAnalyser: () => player.analyser,
     getCallerAnalyser: () => recorder.analyser,
     setMicMuted: (muted) => recorder.setEnabled(!muted),
     setSpeakerMuted: (muted) => player.setMuted(muted),
-    sendText: async (text) => send({ type: "text", text }),
+    sendText: async (text, from = "caller") => {
+      if (from === "caller") agentEnd.onCallerText(text);
+      send({ type: "text", text });
+    },
     hangUp: async () => {
       closedLocally = true;
+      agentEnd.cancel();
       send({ type: "audio_stream_stop" });
       send({ type: "complete" });
       await recorder.stop();

@@ -172,6 +172,18 @@
   display: flex;
   flex-direction: column;
 }
+/* The right padding caps the measure while the whole page stays clickable. */
+.prompt-editor-root > .prompt-editor {
+  --page-x: 1.25rem;
+  padding: 1.25rem max(var(--page-x), calc(100% - 41.5rem)) 2.5rem var(--page-x);
+  @media (width >= 40rem) {
+    --page-x: 1.5rem;
+  }
+}
+.prompt-heading {
+  color: var(--foreground);
+  font-weight: 600;
+}
 .prompt-editor-root > .prompt-editor {
   flex: 1;
   white-space: pre-wrap;

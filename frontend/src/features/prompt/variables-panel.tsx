@@ -1,6 +1,5 @@
 import { Braces, ChevronRight, Plus, Search } from "lucide-react";
-import { memo, useDeferredValue, useMemo, useState } from "react";
-import { toast } from "@/components/motion/animated-toast-stack";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useContextData } from "@/features/context/context-data-context";
 import { cn } from "@/lib/utils";
 import { usePrompt, type VariableEntry } from "./prompt-context";
@@ -10,13 +9,25 @@ type Insert = (path: string) => void;
 
 const SEARCH_LIMIT = 120;
 
-async function copyVariable(path: string) {
-  try {
-    await navigator.clipboard.writeText(`{{${path}}}`);
-    toast(`Copied {{${path}}}`);
-  } catch {
-    toast.error("Couldn't copy to the clipboard");
-  }
+const COPIED_MS = 1600;
+
+/** Copies `{{path}}` and reports the outcome for a moment. Shown in the panel: a toast would cover the studio's tabs. */
+function useCopyVariable() {
+  const [copied, setCopied] = useState<{ path: string; ok: boolean } | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const copy = async (path: string) => {
+    try {
+      await navigator.clipboard.writeText(`{{${path}}}`);
+      setCopied({ path, ok: true });
+    } catch {
+      setCopied({ path, ok: false });
+    }
+  };
+  return { copied, copy };
 }
 
 /**
@@ -28,7 +39,8 @@ export function VariablesPanel({ onInsert }: { onInsert: Insert | null }) {
   const context = useContextData();
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const insert: Insert = onInsert ?? ((path) => void copyVariable(path));
+  const { copied, copy } = useCopyVariable();
+  const insert: Insert = onInsert ?? ((path) => void copy(path));
 
   const builtins = meta.catalog.filter((entry) => entry.builtin);
   const matches = useMemo(() => {
@@ -44,20 +56,14 @@ export function VariablesPanel({ onInsert }: { onInsert: Insert | null }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-col gap-3 border-b border-border px-4 py-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-[13px] font-medium">Variables</h3>
-          <span className="text-[11px] text-muted-foreground">
-            {onInsert ? "Click to insert · or type {{" : "Click to copy"}
-          </span>
-        </div>
-        <label className="relative block">
+      <div className="flex h-16 shrink-0 items-center border-b border-border px-4">
+        <label className="relative block w-full">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter fields"
+            placeholder="Filter variables"
             aria-label="Filter variables"
             className="h-8 w-full rounded-full border border-border bg-card pr-3 pl-8 text-[13px] text-foreground outline-none transition-[border-color] duration-[120ms] placeholder:text-muted-foreground/70 hover:border-foreground/15 focus-visible:border-accent/60"
           />
@@ -88,6 +94,22 @@ export function VariablesPanel({ onInsert }: { onInsert: Insert | null }) {
           )}
         </Group>
       </div>
+
+      <p className="flex h-15 shrink-0 items-center border-t border-border px-4 text-xs text-muted-foreground" aria-live="polite">
+        <span className="truncate">
+          {onInsert ? (
+            "Click to insert, or type {{ in the text"
+          ) : copied && !copied.ok ? (
+            <span className="text-hangup">Couldn&apos;t copy to the clipboard</span>
+          ) : copied ? (
+            <>
+              Copied <code className="font-mono text-foreground/90">{`{{${copied.path}}}`}</code>
+            </>
+          ) : (
+            "Click to copy"
+          )}
+        </span>
+      </p>
     </div>
   );
 }
@@ -95,7 +117,7 @@ export function VariablesPanel({ onInsert }: { onInsert: Insert | null }) {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mb-4 flex flex-col">
-      <h4 className="px-2 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">{title}</h4>
+      <h4 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{title}</h4>
       {children}
     </section>
   );
@@ -112,11 +134,12 @@ function FlatRow({ entry, onInsert }: { entry: VariableEntry; onInsert: Insert }
   );
 }
 
-/** Top level opens by default; deeper levels open on demand. Expanding is instant: it's frequent. */
+/** Top-level branches start open, deeper ones closed. Expanding is instant: it's frequent. */
 function Tree({ nodes, onInsert }: { nodes: DataNode[]; onInsert: Insert }) {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  // Paths flipped from their default, so a tree that loads late still starts open.
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (path: string) =>
-    setOpen((prev) => {
+    setToggled((prev) => {
       const next = new Set(prev);
       if (next.has(path)) next.delete(path);
       else next.add(path);
@@ -125,7 +148,7 @@ function Tree({ nodes, onInsert }: { nodes: DataNode[]; onInsert: Insert }) {
   return (
     <ul role="tree" aria-label="Context fields">
       {nodes.map((node) => (
-        <TreeItem key={node.path} node={node} depth={0} open={open} toggle={toggle} onInsert={onInsert} />
+        <TreeItem key={node.path} node={node} depth={0} toggled={toggled} toggle={toggle} onInsert={onInsert} />
       ))}
     </ul>
   );
@@ -134,29 +157,29 @@ function Tree({ nodes, onInsert }: { nodes: DataNode[]; onInsert: Insert }) {
 const TreeItem = memo(function TreeItem({
   node,
   depth,
-  open,
+  toggled,
   toggle,
   onInsert,
 }: {
   node: DataNode;
   depth: number;
-  open: ReadonlySet<string>;
+  toggled: ReadonlySet<string>;
   toggle: (path: string) => void;
   onInsert: Insert;
 }) {
   const branch = Boolean(node.children);
-  const expanded = branch && open.has(node.path);
+  const expanded = branch && toggled.has(node.path) !== (depth === 0);
   const indent = { paddingLeft: 8 + depth * 14 };
 
   return (
     <li role="treeitem" aria-expanded={branch ? expanded : undefined} aria-selected={false}>
-      <div className="relative flex items-center">
+      <div className="group/row relative flex items-center">
         <button
           type="button"
           onClick={() => (branch ? toggle(node.path) : onInsert(node.path))}
           title={branch ? undefined : `Insert {{${node.path}}}`}
           style={indent}
-          className={cn(ROW, branch && "pr-9")}
+          className={ROW}
         >
           {branch ? (
             <ChevronRight
@@ -169,7 +192,15 @@ const TreeItem = memo(function TreeItem({
           <span className={cn("min-w-0 flex-1 truncate font-mono text-[12px]", branch ? "text-foreground/80" : "text-foreground/90")}>
             {node.key}
           </span>
-          <span className="max-w-[45%] shrink-0 truncate text-[11px] text-muted-foreground">{node.preview}</span>
+          {/* On a branch the count gives way to the insert button in the same spot. */}
+          <span
+            className={cn(
+              "max-w-[45%] shrink-0 truncate text-[11px] text-muted-foreground tabular-nums",
+              branch && "group-focus-within/row:opacity-0 group-hover/row:opacity-0",
+            )}
+          >
+            {node.preview}
+          </span>
         </button>
         {branch ? (
           <button
@@ -177,7 +208,7 @@ const TreeItem = memo(function TreeItem({
             onClick={() => onInsert(node.path)}
             aria-label={`Insert {{${node.path}}} as JSON`}
             title="Insert the whole object as JSON"
-            className="absolute right-1 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 transition-[opacity,color] duration-[120ms] group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 [div:hover>&]:opacity-100"
+            className="absolute right-1 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 transition-colors duration-[120ms] group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground"
           >
             {node.kind === "array" ? <Plus className="size-3.5" aria-hidden /> : <Braces className="size-3.5" aria-hidden />}
           </button>
@@ -186,11 +217,11 @@ const TreeItem = memo(function TreeItem({
       {expanded ? (
         <ul role="group">
           {node.children?.map((child) => (
-            <TreeItem key={child.path} node={child} depth={depth + 1} open={open} toggle={toggle} onInsert={onInsert} />
+            <TreeItem key={child.path} node={child} depth={depth + 1} toggled={toggled} toggle={toggle} onInsert={onInsert} />
           ))}
           {node.hidden ? (
             <li className="py-1 text-[11px] text-muted-foreground" style={{ paddingLeft: 30 + (depth + 1) * 14 }}>
-              +{node.hidden} more · reference them by index
+              {node.hidden} more, reachable by index
             </li>
           ) : null}
         </ul>

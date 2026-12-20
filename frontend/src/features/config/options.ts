@@ -30,6 +30,8 @@ export interface AgentConfig {
   transport: TransportKind;
   proactiveAudio: boolean;
   ringback: boolean;
+  /** The agent hangs up once the conversation is over. Independent of the system prompt. */
+  autoEndCall: boolean;
   /** null means the backend's default greeting for the agent's gender. */
   openingLine: string | null;
   /** null means the backend's default persona prompt. */
@@ -55,6 +57,7 @@ export const DEFAULT_CONFIG: AgentConfig = {
   transport: "webrtc",
   proactiveAudio: false,
   ringback: true,
+  autoEndCall: true,
   openingLine: null,
   systemPrompt: null,
   contextSource: "sample",

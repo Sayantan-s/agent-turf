@@ -179,3 +179,6 @@ export const formatBytes = (bytes: number) =>
 export function genderMismatch(text: string, gender: "female" | "male"): boolean {
   return gender === "male" ? /रही\s+(हूँ|हूं|थी)/.test(text) : /रहा\s+(हूँ|हूं|था)/.test(text);
 }
+
+/** A markdown-style heading line. Display only: the agent receives the text as written. */
+export const HEADING_LINE = /^#{1,6}\s/;

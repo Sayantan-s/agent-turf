@@ -104,6 +104,13 @@
       "skillPath": "skills/react-best-practices/SKILL.md",
       "source": "vercel-labs/agent-skills",
       "sourceType": "github"
+    },
+    "voice-conversation-design": {
+      "commit": "931f464365c7b5ccbb3a93a18f89f846cdc850cb",
+      "computedHash": "12e53da2082cc3bfc31f5b97ded49fa422a26d29aea52da6f2352c7716da8d61",
+      "skillPath": "plugins/voice-foundations/skills/voice-conversation-design/SKILL.md",
+      "source": "RobStrayer/voice-agent-skills",
+      "sourceType": "github"
     }
   },
   "version": 2

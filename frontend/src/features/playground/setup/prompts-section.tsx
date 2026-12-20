@@ -42,6 +42,7 @@ export function PromptsSection() {
           title="Opening line"
           badge={meta.opening?.edited ? "Edited" : "Default"}
           error={Boolean(openingIssue)}
+          lines={2}
           onOpen={actions.openStudio}
         >
           {openingIssue ?? (meta.opening ? <span lang="hi">{renderTemplate(meta.opening.template, meta.values, meta.data ?? {})}</span> : "Loading…")}
@@ -53,7 +54,7 @@ export function PromptsSection() {
           error={Boolean(systemIssue)}
           onOpen={actions.openStudio}
         >
-          {systemIssue ?? (meta.system ? `${meta.system.template.length.toLocaleString()} characters · persona, rules and call flow` : "Loading…")}
+          {systemIssue ?? (meta.system ? `${meta.system.template.length.toLocaleString()} characters` : "Loading…")}
         </SummaryRow>
       </div>
     </SetupSection>
@@ -65,6 +66,7 @@ function SummaryRow({
   title,
   badge,
   error,
+  lines = 1,
   onOpen,
   children,
 }: {
@@ -72,6 +74,8 @@ function SummaryRow({
   title: string;
   badge: string;
   error: boolean;
+  /** Lines kept for the detail, so a late or shorter one doesn't move the rows below. */
+  lines?: 1 | 2;
   onOpen: (tab: StudioTab) => void;
   children: ReactNode;
 }) {
@@ -96,7 +100,7 @@ function SummaryRow({
           <span className="text-[13px] text-foreground">{title}</span>
           <span className="text-[11px] text-muted-foreground">{badge}</span>
         </span>
-        <span className={cn("line-clamp-2 text-xs leading-relaxed", error ? "text-hangup" : "text-muted-foreground")}>{children}</span>
+        <span className={cn("line-clamp-2 text-xs leading-relaxed", lines === 2 && "min-h-[2lh]", error ? "text-hangup" : "text-muted-foreground")}>{children}</span>
       </span>
       <ChevronRight
         className="size-4 shrink-0 text-muted-foreground transition-transform duration-[120ms] group-hover:translate-x-0.5"

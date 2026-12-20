@@ -125,6 +125,7 @@ export interface CreateCreditCallRequest {
   language?: string;
   thinking_level?: "minimal" | "low" | "medium" | "high";
   proactive_audio?: boolean;
+  auto_end_call?: boolean;
   issue_auth_token?: boolean;
 }
 

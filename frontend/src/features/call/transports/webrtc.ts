@@ -4,8 +4,12 @@ import {
   InteractionWebRTCTransport,
 } from "@google/genai";
 import { createAnalyser } from "@/lib/audio";
+import { createAgentEndController, type LiveControlEvent, withAgentEnd } from "./end-call";
 import { createTranscriptRouter, type TranscriptEvent } from "./transcript-router";
 import type { CallTransport, ConnectOptions } from "./types";
+
+/** Byte-scale deviation from silence that counts as speech; comfort noise stays below it. */
+const AUDIBLE_LEVEL = 2;
 
 /**
  * Direct browser ↔ Gemini line over WebRTC, authenticated with the
@@ -14,7 +18,8 @@ import type { CallTransport, ConnectOptions } from "./types";
 export async function connectWebRtc({
   session,
   audioElement,
-  events,
+  autoEndCall,
+  events: callEvents,
 }: ConnectOptions): Promise<CallTransport> {
   if (!session.auth_token) {
     throw new Error("The backend did not mint an ephemeral token, so WebRTC can't connect.");
@@ -60,22 +65,49 @@ export async function connectWebRtc({
   const peer = transport.peerConnection as RTCPeerConnection | undefined;
   peer?.addEventListener("track", attachAgentAnalyser);
 
-  const routeTranscript = createTranscriptRouter(events);
   let closedLocally = false;
+
+  const levels = new Uint8Array(512);
+  const isAgentAudible = () => {
+    if (!agentAnalyser) return false;
+    agentAnalyser.getByteTimeDomainData(levels);
+    return levels.some((level) => Math.abs(level - 128) > AUDIBLE_LEVEL);
+  };
+
+  const agentEnd = createAgentEndController({
+    enabled: autoEndCall,
+    onEvent: callEvents.onEvent,
+    sendResult: (callId, name, result) =>
+      connection.send({
+        event_type: "function_result",
+        call_id: callId,
+        name,
+        result,
+      }),
+    isAgentAudible,
+    onEnd: () => {
+      if (!closedLocally) callEvents.onRemoteEnd();
+    },
+  });
+  const events = withAgentEnd(callEvents, agentEnd);
+  const routeTranscript = createTranscriptRouter(events);
 
   void (async () => {
     try {
       for await (const event of connection.receive()) {
         events.onEvent(event.event_type);
+        agentEnd.handleEvent(event as LiveControlEvent);
         if (routeTranscript(event as TranscriptEvent)) continue;
         switch (event.event_type) {
           case "output.interrupted":
             events.onInterrupted();
             break;
           case "interaction.completed":
+            agentEnd.cancel();
             if (!closedLocally) events.onRemoteEnd();
             break;
           case "error":
+            agentEnd.cancel();
             events.onError(event.error?.message ?? "Gemini Live reported an error.");
             break;
           default:
@@ -83,6 +115,7 @@ export async function connectWebRtc({
         }
       }
     } catch (error) {
+      agentEnd.cancel();
       if (!closedLocally) {
         events.onError(error instanceof Error ? error.message : "The WebRTC line dropped.");
       }
@@ -101,9 +134,13 @@ export async function connectWebRtc({
     setSpeakerMuted: (muted) => {
       audioElement.muted = muted;
     },
-    sendText: (text) => connection.send(text),
+    sendText: (text, from = "caller") => {
+      if (from === "caller") agentEnd.onCallerText(text);
+      return connection.send(text);
+    },
     hangUp: async () => {
       closedLocally = true;
+      agentEnd.cancel();
       peer?.removeEventListener("track", attachAgentAnalyser);
       try {
         await connection.complete();

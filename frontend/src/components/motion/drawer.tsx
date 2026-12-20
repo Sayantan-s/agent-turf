@@ -2,14 +2,16 @@
 // beui.dev/components/motion/drawer
 
 import {
+  animate,
   AnimatePresence,
   motion,
   type PanInfo,
   useDragControls,
+  useMotionValue,
   useReducedMotion,
 } from "motion/react";
 import { type PointerEvent, type ReactNode, useRef } from "react";
-import { EASE_DRAWER, EASE_OUT } from "@/lib/ease";
+import { EASE_DRAWER, EASE_OUT, SPRING_PANEL } from "@/lib/ease";
 import { useFocusTrap } from "@/lib/hooks/use-focus-trap";
 import { useMessages } from "@/lib/i18n";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -24,8 +26,12 @@ const SLIDE_OUT = { duration: 0.3, ease: EASE_DRAWER } as const;
 const FLING = 500;
 // Or a drag past this share of the panel's width.
 const DISMISS_SHARE = 0.35;
+// SPRING_PANEL as the stiffness and damping drag constraints take, so a swipe that
+// doesn't close returns in step with the scrim.
+const SNAP_BACK = { bounceStiffness: 305, bounceDamping: 35 } as const;
 // A swipe never starts on something the finger is using.
-const NO_DRAG = "input, textarea, select, [contenteditable='true'], [role='slider'], [data-drawer-no-drag]";
+const NO_DRAG = "input, textarea, select, [role='slider'], [data-drawer-no-drag]";
+const EDITABLE = "[contenteditable='true']";
 
 /** English defaults. Override per instance with `labels`, or app-wide with `LocaleProvider`. */
 export const drawerMessages = {
@@ -73,6 +79,11 @@ export function Drawer({
   const reduce = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const dragControls = useDragControls();
+  // One value drives the scrim through its fade and the swipe, so it clears as
+  // the panel leaves and comes back when a swipe reverses.
+  const scrim = useMotionValue(0);
+  // Release speed (px/s) of the swipe that closed the panel; 0 for any other close.
+  const flick = useRef(0);
 
   // Focus moves into the panel on open, Tab stays inside it, and focus returns
   // to the opener on close.
@@ -90,8 +101,17 @@ export function Drawer({
   // text, as it should on a desktop.
   const startSwipe = (event: PointerEvent<HTMLDivElement>) => {
     if (!dismissable || event.pointerType === "mouse") return;
-    if ((event.target as Element).closest(NO_DRAG)) return;
+    const target = event.target as Element;
+    if (target.closest(NO_DRAG)) return;
+    // While someone is writing, a drag moves the caret or selection. Until then an
+    // editor is just text, and it can fill the panel, so a swipe over it still closes.
+    if (target.closest(EDITABLE)?.contains(document.activeElement)) return;
     dragControls.start(event);
+  };
+
+  const trackSwipe = (_: unknown, info: PanInfo) => {
+    const width = panelRef.current?.offsetWidth ?? 320;
+    scrim.set(1 - Math.min(1, Math.max(0, info.offset.x * toward) / width));
   };
 
   const endSwipe = (_: unknown, info: PanInfo) => {
@@ -99,7 +119,25 @@ export function Drawer({
     const speed = info.velocity.x * toward;
     const width = panelRef.current?.offsetWidth ?? 320;
     // A quick flick is enough; a slow drag has to go a third of the way.
-    if (speed > FLING || distance > width * DISMISS_SHARE) onOpenChange(false);
+    if (speed > FLING || distance > width * DISMISS_SHARE) {
+      flick.current = info.velocity.x;
+      onOpenChange(false);
+    } else {
+      animate(scrim, 1, SPRING_PANEL);
+    }
+  };
+
+  // Resolved when the exit starts: a swiped panel leaves at the finger's speed,
+  // any other close takes the plain curve.
+  const panelVariants = {
+    closed: reduce ? { opacity: 0 } : { x: offscreen },
+    open: reduce ? { opacity: 1 } : { x: 0 },
+    exit: () => {
+      if (reduce) return { opacity: 0, transition: { duration: 0.15, ease: EASE_OUT } };
+      const velocity = flick.current;
+      flick.current = 0;
+      return { x: offscreen, transition: velocity ? { ...SPRING_PANEL, velocity } : SLIDE_OUT };
+    },
   };
 
   // Two fixed siblings, no wrapper: the backdrop spans the viewport edges but
@@ -125,6 +163,7 @@ export function Drawer({
               exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE_OUT } }}
               transition={{ duration: 0.25, ease: EASE_OUT }}
               {...gate}
+              style={{ ...gate.style, opacity: scrim }}
               className={cn(
                 "fixed inset-0 z-50 h-full w-full cursor-default bg-black/40 backdrop-blur-sm",
                 backdropClassName,
@@ -142,13 +181,10 @@ export function Drawer({
               role="dialog"
               aria-modal="true"
               aria-label={ariaLabel}
-              initial={reduce ? { opacity: 0 } : { x: offscreen }}
-              animate={reduce ? { opacity: 1 } : { x: 0 }}
-              exit={
-                reduce
-                  ? { opacity: 0, transition: { duration: 0.15, ease: EASE_OUT } }
-                  : { x: offscreen, transition: SLIDE_OUT }
-              }
+              variants={panelVariants}
+              initial="closed"
+              animate="open"
+              exit="exit"
               transition={reduce ? { duration: 0.2, ease: EASE_OUT } : SLIDE_IN}
               // Swipe toward the edge to close. Toward the page it meets
               // friction instead of a wall, and a short swipe springs back.
@@ -158,17 +194,21 @@ export function Drawer({
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={side === "right" ? { left: 0.04, right: 1 } : { left: 1, right: 0.04 }}
               dragMomentum={false}
+              dragTransition={SNAP_BACK}
               onPointerDown={startSwipe}
+              onDrag={trackSwipe}
               onDragEnd={endSwipe}
               {...gate}
               className={cn(
-                // Vertical scrolling stays native; only a sideways swipe drags.
+                // Vertical scrolling stays native; only a sideways swipe drags. Scroll
+                // areas inside don't inherit this: give them `touch-pan-y` as well, or
+                // the browser claims the touch and cancels the swipe.
                 "fixed inset-y-0 z-50 flex w-80 max-w-[85vw] touch-pan-y flex-col bg-background shadow-[0_8px_24px_-8px_rgb(0_0_0/0.16)] outline-none",
                 // Only the corners facing the page are rounded; the edge
                 // against the viewport stays square.
                 side === "right"
-                  ? "right-0 rounded-l-2xl border-l border-border"
-                  : "left-0 rounded-r-2xl border-r border-border",
+                  ? "right-0 border-l border-border"
+                  : "left-0 border-r border-border",
                 className,
               )}
             >

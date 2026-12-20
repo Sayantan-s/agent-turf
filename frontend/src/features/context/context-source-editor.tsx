@@ -1,6 +1,5 @@
 import { Eye, EyeOff, Loader2, Plus, Send, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "@/components/motion/animated-toast-stack";
 import { Button } from "@/components/motion/button/base";
 import { Input } from "@/components/motion/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/motion/select";
@@ -104,7 +103,8 @@ function PastePane() {
       error={empty ? null : parsed.ok ? null : parsed.error}
       hint={empty ? "Paste the JSON object the agent should read from." : parsed.ok ? "Valid JSON object." : undefined}
     >
-      <div className="flex justify-end gap-1 pb-1">
+      {/* Shares the label's line. */}
+      <div className="-mt-8 flex justify-end gap-1">
         <Button
           variant="ghost"
           size="sm"
@@ -146,19 +146,16 @@ function ApiPane() {
   const body = checkBody(request);
 
   const send = () => {
-    context.actions.send().then(
-      () => toast("Response loaded", { description: "Its fields are now available as variables." }),
-      () => {
-        // The error is shown inline under the request.
-      },
-    );
+    // Both outcomes show inline, under the request and in the studio's footer.
+    context.actions.send().catch(() => {});
   };
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] text-foreground/85">Request</span>
-        <div className="flex gap-2">
+        {/* On phones the URL takes its own line; beside the method and Send it showed a few characters. */}
+        <div className="flex gap-2 max-sm:flex-wrap">
           <Select value={request.method} onValueChange={(method) => set({ method: method as ApiRequestConfig["method"] })}>
             <SelectTrigger className="w-[104px] shrink-0 font-mono text-[13px]">
               <SelectValue />
@@ -179,10 +176,10 @@ function ApiPane() {
             type="url"
             spellCheck={false}
             autoComplete="off"
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full"
             classNames={{ field: "h-10", input: "font-mono text-[13px]" }}
           />
-          <Button onClick={send} disabled={context.state.sending || !body.ok} className="h-10 shrink-0">
+          <Button onClick={send} disabled={context.state.sending || !body.ok} className="h-10 shrink-0 max-sm:flex-1">
             {context.state.sending ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Send className="size-3.5" aria-hidden />}
             Send
           </Button>

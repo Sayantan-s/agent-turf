@@ -8,7 +8,7 @@ import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "reac
 import { cn } from "@/lib/utils";
 import { usePrompt } from "../prompt-context";
 import { BLOCK_SEPARATOR, textToDoc } from "./doc";
-import { VariableNode, VariableSuggestion } from "./extensions";
+import { PromptHeadings, VariableNode, VariableSuggestion } from "./extensions";
 import { SuggestionMenu } from "./suggestion-menu";
 import { createSuggestionStore } from "./suggestion-store";
 
@@ -51,6 +51,7 @@ export function PromptEditor({ value, onChange, editable, label, placeholder, cl
       UndoRedo,
       Placeholder.configure({ placeholder: placeholder ?? "" }),
       VariableNode,
+      PromptHeadings,
       VariableSuggestion.configure({ store }),
     ],
     content: textToDoc(value),

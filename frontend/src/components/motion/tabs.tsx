@@ -234,10 +234,13 @@ export function TabsList({
   const measure = useCallback(() => {
     const root = rootRef.current;
     const viewport = viewportRef.current;
-    if (!root || !viewport) return;
-    // Overlay controls do not reduce the viewport or change its scroll range.
-    const overflow = viewport.scrollWidth > root.clientWidth + 1;
-    const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    const list = listRef.current;
+    if (!root || !viewport || !list) return;
+    // Measure the list's own box, not `scrollWidth`: that includes the indicator's
+    // in-flight transform, so a list mounted inside a sliding panel read as
+    // overflowing and kept its arrows, since nothing resizes once it lands.
+    const overflow = list.offsetWidth > root.clientWidth + 1;
+    const max = Math.max(0, list.offsetWidth - viewport.clientWidth);
     const rtl = getComputedStyle(viewport).direction === "rtl";
     // Modern browsers expose negative scrollLeft in RTL. Clamp rubber-banding.
     const fromLeft = Math.max(0, Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft));
@@ -666,7 +669,8 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none",
+          // Fills its slot, so labels stay centred when the list stretches its segments.
+          "relative z-10 inline-flex w-full items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none",
           // The selection pill shows which tab is chosen, not which has focus,
           // so keyboard focus gets its own mark, drawn inside the tab so the
           // scrolling tab list cannot clip it. A mid gray reads on the page

@@ -7,7 +7,7 @@ export interface TransportEvents {
   /** Raw protocol event, for the event log. */
   onEvent: (type: string, detail?: string) => void;
   onTranscriptDelta: (turnId: string, speaker: Speaker, text: string) => void;
-  onTranscriptEnd: (turnId: string) => void;
+  onTranscriptEnd: (turnId: string, speaker: Speaker) => void;
   /** Caller barged in; queued agent speech was dropped. */
   onInterrupted: () => void;
   /** The remote side finished the interaction. */
@@ -23,13 +23,16 @@ export interface CallTransport {
   getCallerAnalyser: () => AnalyserNode | null;
   setMicMuted: (muted: boolean) => void;
   setSpeakerMuted: (muted: boolean) => void;
-  sendText: (text: string) => Promise<void>;
+  /** `app` marks text the playground sends itself, such as the opening nudge. */
+  sendText: (text: string, from?: "caller" | "app") => Promise<void>;
   hangUp: () => Promise<void>;
 }
 
 export interface ConnectOptions {
   session: CreditCallSessionResponse;
   audioElement: HTMLAudioElement;
+  /** Let the agent hang up once the conversation is over. */
+  autoEndCall: boolean;
   events: TransportEvents;
 }
 

@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
+from app.errors import register_error_handlers
 from app.routers import context_router, credit_call_router, health_router, interactions_router
 from app.services.context_fetch import create_http_client
 from app.services.gemini import GeminiInteractionsService
@@ -49,6 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    register_error_handlers(application)
 
     application.include_router(health_router)
     application.include_router(interactions_router)

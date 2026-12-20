@@ -119,6 +119,7 @@ export async function fetchContext(
 export async function createCreditCallSession(
   payload: CreateCreditCallRequest,
 ): Promise<CreditCallSessionResponse> {
+  console.log("Creating credit call session with payload:", payload);
   const response = await fetch(apiUrl("/api/v1/credit-call/sessions"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },

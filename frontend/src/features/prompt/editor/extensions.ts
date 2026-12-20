@@ -1,7 +1,9 @@
 import { Extension, InputRule, Node } from "@tiptap/core";
-import { PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { Suggestion } from "@tiptap/suggestion";
+import { HEADING_LINE } from "../template";
 import type { SuggestionStore } from "./suggestion-store";
 import { VariablePill } from "./variable-pill";
 
@@ -40,6 +42,27 @@ export const VariableNode = Node.create({
         find: /\{\{\s*([\w.-]+)\s*\}\}$/,
         handler: ({ state, range, match }) => {
           state.tr.replaceWith(range.from, range.to, this.type.create({ path: match[1] }));
+        },
+      }),
+    ];
+  },
+});
+
+/** Sets `# Heading` lines in a heavier weight so a long prompt can be scanned. The text itself is untouched. */
+export const PromptHeadings = Extension.create({
+  name: "promptHeadings",
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          decorations: ({ doc }) => {
+            const headings: Decoration[] = [];
+            doc.forEach((line, pos) => {
+              if (HEADING_LINE.test(line.textContent)) headings.push(Decoration.node(pos, pos + line.nodeSize, { class: "prompt-heading" }));
+            });
+            return DecorationSet.create(doc, headings);
+          },
         },
       }),
     ];

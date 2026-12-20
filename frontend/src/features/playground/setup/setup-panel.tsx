@@ -217,6 +217,17 @@ function LineSection({ disabled }: { disabled: boolean }) {
           disabled={disabled}
         />
       </ToggleRow>
+      <ToggleRow
+        title="End call automatically"
+        description="The agent hangs up after saying goodbye. Works with any prompt."
+      >
+        <Switch
+          ariaLabel="End call automatically"
+          checked={state.autoEndCall}
+          onCheckedChange={(checked) => actions.update("autoEndCall", checked)}
+          disabled={disabled}
+        />
+      </ToggleRow>
     </SetupSection>
   );
 }

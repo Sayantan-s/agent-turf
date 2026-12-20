@@ -147,6 +147,11 @@ export class PcmAudioPlayer {
     this.output.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.015);
   }
 
+  /** Milliseconds of queued audio still scheduled to play out. */
+  getRemainingPlaybackMs(): number {
+    return Math.max(0, (this.nextStartTime - this.context.currentTime) * 1000);
+  }
+
   /** Barge-in: drop everything queued so the caller is heard immediately. */
   interrupt(): void {
     for (const source of this.activeSources) {

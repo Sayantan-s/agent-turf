@@ -61,6 +61,7 @@ class CreateCreditCallRequest(BaseModel):
     language: str = "hi-IN"
     thinking_level: ThinkingLevel = "low"
     proactive_audio: bool = False
+    auto_end_call: bool = True
     issue_auth_token: bool = True
 
 

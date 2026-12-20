@@ -215,10 +215,19 @@ def test_live_websocket_bridge_end_to_end(monkeypatch: pytest.MonkeyPatch) -> No
             {"event_type": "step.start", "index": 0, "step": {"type": "model_output"}},
             {"event_type": "step.delta", "index": 0, "delta": {"type": "text", "text": "Hello!"}},
             {"event_type": "step.stop", "index": 0},
+            {
+                "event_type": "function_call",
+                "call_id": "call_1",
+                "name": "end_call",
+                "arguments": {"reason": "caller_done"},
+            },
         ):
             await fake_ws.server_to_client.put(json.dumps(server_event))
 
-        # 4. Receive interaction.complete and emit terminal event
+        # 4. Receive the tool result
+        received_by_gemini.append(json.loads(await fake_ws.client_to_server.get()))
+
+        # 5. Receive interaction.complete and emit terminal event
         received_by_gemini.append(json.loads(await fake_ws.client_to_server.get()))
         await fake_ws.server_to_client.put(
             json.dumps({"event_type": "interaction.completed", "status": {"code": 0}})
@@ -268,6 +277,16 @@ def test_live_websocket_bridge_end_to_end(monkeypatch: pytest.MonkeyPatch) -> No
         events.append(ws.receive_json())  # step.start
         events.append(ws.receive_json())  # step.delta
         events.append(ws.receive_json())  # step.stop
+        events.append(ws.receive_json())  # function_call
+
+        ws.send_json(
+            {
+                "type": "function_result",
+                "call_id": "call_1",
+                "name": "end_call",
+                "result": {"status": "ready"},
+            }
+        )
 
         ws.send_json({"type": "complete"})
         events.append(ws.receive_json())  # interaction.completed
@@ -286,6 +305,13 @@ def test_live_websocket_bridge_end_to_end(monkeypatch: pytest.MonkeyPatch) -> No
             "event_type": "input.audio.append",
             "data": base64.b64encode(b"\x01\x02\x03\x04").decode("ascii"),
         },
+        {
+            "event_type": "function_result",
+            "call_id": "call_1",
+            "name": "end_call",
+            "result": {"status": "ready"},
+            "is_error": False,
+        },
         {"event_type": "interaction.complete"},
     ]
     assert [e["event_type"] for e in events] == [
@@ -294,5 +320,8 @@ def test_live_websocket_bridge_end_to_end(monkeypatch: pytest.MonkeyPatch) -> No
         "step.start",
         "step.delta",
         "step.stop",
+        "function_call",
         "interaction.completed",
     ]
+    assert events[5]["call_id"] == "call_1"
+    assert events[5]["name"] == "end_call"

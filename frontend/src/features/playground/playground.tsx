@@ -1,4 +1,4 @@
-import { LazyPromptStudio } from "@/features/prompt/lazy-prompt-studio";
+import { PromptStudio } from "@/features/prompt/prompt-studio";
 import { Inspector } from "./inspector/inspector";
 import {
   PhoneControls,
@@ -19,7 +19,7 @@ export function Playground() {
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
       <TopBar />
-      <main className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[320px_minmax(0,1fr)_minmax(360px,400px)]">
+      <main className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[360px_minmax(0,1fr)_minmax(360px,400px)]">
         <aside aria-label="Agent setup" className="order-3 border-t border-border lg:order-1 lg:min-h-0 lg:border-t-0 lg:border-r">
           <SetupPanel />
         </aside>
@@ -45,7 +45,7 @@ export function Playground() {
           <Inspector />
         </aside>
       </main>
-      <LazyPromptStudio />
+      <PromptStudio />
     </div>
   );
 }

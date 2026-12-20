@@ -44,9 +44,10 @@ export function createTranscriptRouter(events: TransportEvents) {
       }
       case "output.transcript.stop": {
         const id = resolveId(event);
+        const speaker = speakers.get(id) ?? toSpeaker(event.source);
         speakers.delete(id);
         if (!event.transcript_id) fallbackId = null;
-        events.onTranscriptEnd(id);
+        events.onTranscriptEnd(id, speaker);
         return true;
       }
       default:

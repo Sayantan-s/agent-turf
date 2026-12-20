@@ -10,7 +10,8 @@ export interface FocusTrapOptions {
 }
 
 /**
- * Moves focus into `panel` when `open` turns true, keeps Tab cycling inside it,
+ * Moves focus into `panel` when `open` turns true (to its `[data-initial-focus]`
+ * element if it has one, else the first tabbable), keeps Tab cycling inside it,
  * pulls focus back if it lands outside, and returns focus to whatever held it
  * before opening once `open` turns false.
  *
@@ -47,7 +48,11 @@ export function useFocusTrap(
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    if (!panel.current.contains(document.activeElement)) focusFirstIn(panel.current);
+    if (!panel.current.contains(document.activeElement)) {
+      const initial = panel.current.querySelector<HTMLElement>("[data-initial-focus]");
+      if (initial) initial.focus({ preventScroll: true });
+      else focusFirstIn(panel.current);
+    }
 
     const onFocus = (event: FocusEvent) => {
       const target = event.target;

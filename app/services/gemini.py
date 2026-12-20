@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -19,6 +20,13 @@ from app.schemas.interactions import (
     InteractionResponse,
     LiveSessionResponse,
 )
+
+# 429 is left out on purpose: the SDK honours `retry-after`, which is hours long once a daily
+# quota is spent, so retrying it would hang the request without any error or log line.
+_RETRY_OPTIONS = {"attempts": 3, "http_status_codes": [408, 500, 502, 503, 504]}
+
+# A caller is listening to a dial tone while the session is created.
+LIVE_SESSION_TIMEOUT_SECONDS = 20.0
 
 
 class GeminiConfigurationError(RuntimeError):
@@ -47,7 +55,10 @@ class GeminiInteractionsService:
         return bool(self._settings.gemini_api_key)
 
     def _build_http_options(self) -> dict[str, Any]:
-        options: dict[str, Any] = {"api_version": self._settings.gemini_api_version}
+        options: dict[str, Any] = {
+            "api_version": self._settings.gemini_api_version,
+            "retry_options": _RETRY_OPTIONS,
+        }
         if self._settings.gemini_base_url:
             options["base_url"] = self._settings.gemini_base_url
         return options
@@ -158,6 +169,11 @@ class GeminiInteractionsService:
         return generation_config
 
     async def create_live_session(self, request: CreateLiveSessionRequest) -> LiveSessionResponse:
+        """Create a live interaction, raising `TimeoutError` if Gemini takes too long."""
+        async with asyncio.timeout(LIVE_SESSION_TIMEOUT_SECONDS):
+            return await self._create_live_session(request)
+
+    async def _create_live_session(self, request: CreateLiveSessionRequest) -> LiveSessionResponse:
         """Initialize a Live Interaction session and optionally mint an ephemeral auth token."""
         client = self.get_client()
         model = request.model or self._settings.gemini_live_model

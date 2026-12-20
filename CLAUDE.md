@@ -69,9 +69,12 @@ A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Inte
 - **`features/prompt/`** holds the Prompt Studio: a wide drawer with a TipTap editor where `{{variables}}` are atomic pills.
   - `template.ts` mirrors `app/prompts/template.py`; keep the two in step.
   - The editor holds one paragraph per line, which makes the text round trip lossless. Variables use the node's `renderText`; paste goes through `handlePaste` as plain text.
+  - Preview is not a separate mode. The button makes the pills show their resolved values in place (`variable-display.ts`), and the text stays editable.
   - `{{` opens the suggestion menu, and the `suggestion-store.ts` bridge connects that plugin to React.
   - ProseMirror swallows Escape, so `PromptEditor` forwards it through `onEscape` while the menu is closed.
-  - The studio chunk (about 400 KB) is lazy-loaded by `lazy-prompt-studio.tsx` and preloaded on hover.
+  - `prompt-studio.tsx` is the shell (drawer, header, tabs) and ships in the main bundle, so the drawer opens at once. `studio-body.tsx` carries the editor (about 400 KB); it's lazy-loaded inside the shell and preloaded on hover.
+  - Every pane uses the toolbar, scroll area and footer in `studio-frame.tsx`. Their sizes are fixed on purpose: disable a control instead of removing it, and report outcomes in the footers rather than with a toast, which covers the tabs.
+  - Scroll areas inside a `Drawer` need `touch-pan-y` (`STUDIO_SCROLLER`), or the browser cancels swipe-to-close.
 - **`features/call/`** is the call controller:
   - `call-reducer.ts` is the lifecycle state machine: `idle → dialing → ringing → live → ending → ended | failed`.
   - `call-provider.tsx` owns the transport, plus the ringback and hang-up tones.
@@ -80,12 +83,17 @@ A FastAPI backend wraps Google's `google-genai` **Interactions** and **Live Inte
   - `webrtc.ts` connects the browser directly to Gemini with the ephemeral `auth_token`. It's lazy-loaded because it pulls in `@google/genai`.
   - `websocket.ts` relays through the FastAPI bridge above as raw PCM, using `lib/audio.ts`. It counts as connected only after Gemini's `interaction.connected` event.
   - Both feed `transcript-router.ts`. To add a transport, implement `CallTransport`.
+  - `end-call.ts` decides when the agent's hang-up happens (`open → closing → ended`), after the goodbye has played. The caller raising something new cancels it.
+    - Gemini delivers the `end_call` event only at thinking level `minimal` or unset. At `low` and above the call is swallowed: the turn ends, `status: idle` never arrives, and the model stalls. The controller treats that stall as a hang-up, unless the agent asked a question.
+    - The stall check assumes `end_call` is the only tool. Revisit it before adding another.
 - **`gemini-live-1` waits for input**, so after connecting the provider sends a Hindi nudge that carries the `first_message`. That's what `needsOpeningNudge` is for.
 - **`features/playground/`** is the view layer: setup panel | phone (orb, controls) | inspector (transcript, events, report).
   - `use-call-readiness.ts` gives the one reason the call button is disabled.
   - The agent's name comes from `useCallAgentName()` (the session's name) or `useConfiguredAgentName()`. Don't hard-code it.
 
 `lib/api.ts` holds the REST client, and `types/gemini.ts` mirrors the backend schemas.
+
+**Ending calls** (`app/prompts/call_ending.py`): `with_auto_end_call()` appends the hang-up instructions and the `end_call` tool to any rendered system prompt when `auto_end_call` is true ("End call automatically" in the setup panel). Keep `end_call` out of the persona prompts.
 
 **Credit expert prompt** (`app/prompts/`):
 - `credit_expert.md` is the default system prompt template, and `FIRST_MESSAGE_TEMPLATES` holds one greeting per gender.

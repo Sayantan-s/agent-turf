@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.data.sample_credit_context import get_sample_credit_context
 from app.dependencies import GeminiServiceDep
+from app.prompts.call_ending import with_auto_end_call
 from app.prompts.credit_expert import (
     BUILTIN_VARIABLES,
     CREDIT_EXPERT_SYSTEM_TEMPLATE,
@@ -89,6 +90,10 @@ async def create_credit_call_session(
             detail={"message": str(exc), "unresolved": exc.unresolved},
         ) from exc
 
+    tools = None
+    if payload.auto_end_call:
+        system_instruction, tools = with_auto_end_call(system_instruction)
+
     report_summary = CreditReportSummary.model_validate(summarize_credit_context(credit_context))
 
     live_request = CreateLiveSessionRequest(
@@ -99,6 +104,7 @@ async def create_credit_call_session(
         language=payload.language,
         thinking_level=payload.thinking_level,
         proactivity_config=({"proactive_audio": True} if payload.proactive_audio else None),
+        tools=tools,
         issue_auth_token=payload.issue_auth_token,
     )
 
