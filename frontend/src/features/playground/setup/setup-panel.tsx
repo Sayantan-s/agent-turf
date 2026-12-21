@@ -1,6 +1,4 @@
-import { Lock, RotateCcw } from "lucide-react";
-import { toast } from "@/components/motion/animated-toast-stack";
-import { Button } from "@/components/motion/button/base";
+import { Lock } from "lucide-react";
 import { Input } from "@/components/motion/input";
 import {
   Select,
@@ -15,7 +13,9 @@ import { isInCall } from "@/features/call/call-reducer";
 import { useCall } from "@/features/call/call-context";
 import type { TransportKind } from "@/features/call/transports/types";
 import { Field, SetupSection, ToggleRow } from "@/components/field";
-import { useConfig } from "@/features/config/config-context";
+import { useDraftStore } from "@/features/agent/draft-store";
+import { useDraftField } from "@/features/agent/use-agent-draft";
+import { useCallerNameError, usePrefsStore } from "@/features/playground/prefs-store";
 import {
   LANGUAGE_OPTIONS,
   MODEL_OPTIONS,
@@ -23,9 +23,11 @@ import {
   type ThinkingLevel,
   VOICE_GENDER,
   VOICE_OPTIONS,
-} from "@/features/config/options";
+} from "@/features/agent/options";
 import { AgentSection } from "./agent-section";
+import { HighlightsSection } from "./highlights-section";
 import { PromptsSection } from "./prompts-section";
+import { TemplatePicker } from "./template-picker";
 
 const TRANSPORT_HINT: Record<TransportKind, string> = {
   webrtc: "Browser talks to Gemini directly with a short-lived token. Lowest latency.",
@@ -45,17 +47,17 @@ export function SetupPanel() {
             <Lock className="size-3" aria-hidden />
             Locked during the call
           </span>
-        ) : (
-          <ResetButton />
-        )}
+        ) : null}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <fieldset disabled={locked} className="transition-opacity duration-200 disabled:opacity-60 [&>section]:border-t-0">
+          <TemplatePicker disabled={locked} />
           <AgentSection disabled={locked} />
         </fieldset>
         {/* Prompts stay openable during a call, read-only, so you can check what the agent was told. */}
         <PromptsSection />
         <fieldset disabled={locked} className="transition-opacity duration-200 disabled:opacity-60">
+          <HighlightsSection disabled={locked} />
           <CallerSection />
           <VoiceSection disabled={locked} />
           <LineSection disabled={locked} />
@@ -75,32 +77,17 @@ export function SetupPanel() {
   );
 }
 
-function ResetButton() {
-  const { actions } = useConfig();
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={() => {
-        actions.reset();
-        toast("Setup reset to defaults");
-      }}
-    >
-      <RotateCcw className="size-3" aria-hidden />
-      Reset
-    </Button>
-  );
-}
-
 function CallerSection() {
-  const { state, actions, meta } = useConfig();
+  const callerName = usePrefsStore((state) => state.callerName);
+  const setPref = usePrefsStore((state) => state.set);
+  const error = useCallerNameError();
   return (
     <SetupSection title="Caller">
       <Input
         label="Name the agent verifies"
-        value={state.callerName}
-        onChange={(value) => actions.update("callerName", value)}
-        error={meta.callerNameError ?? undefined}
+        value={callerName}
+        onChange={(value) => setPref("callerName", value)}
+        error={error ?? undefined}
         classNames={{ label: "px-0 text-[13px] font-normal text-foreground/85" }}
         autoComplete="off"
         spellCheck={false}
@@ -144,36 +131,40 @@ const VOICE_SELECT = VOICE_OPTIONS.map((voice) => ({ value: voice, label: `${voi
 const THINKING_SELECT = THINKING_OPTIONS.map((level) => ({ value: level, label: level }));
 
 function VoiceSection({ disabled }: { disabled: boolean }) {
-  const { state, actions } = useConfig();
+  const model = useDraftField("model") ?? "";
+  const voice = useDraftField("voice") ?? "";
+  const language = useDraftField("language") ?? "";
+  const thinking = useDraftField("thinking_level") ?? "minimal";
+  const update = useDraftStore((state) => state.update);
   return (
     <SetupSection title="Voice & model">
       <SettingSelect
         label="Model"
-        value={state.model}
-        onChange={(value) => actions.update("model", value)}
+        value={model}
+        onChange={(value) => update("model", value)}
         options={MODEL_OPTIONS}
         disabled={disabled}
       />
       <div className="grid grid-cols-2 gap-3">
         <SettingSelect
           label="Voice"
-          value={state.voice}
-          onChange={(value) => actions.update("voice", value)}
+          value={voice}
+          onChange={(value) => update("voice", value)}
           options={VOICE_SELECT}
           disabled={disabled}
         />
         <SettingSelect
           label="Language"
-          value={state.language}
-          onChange={(value) => actions.update("language", value)}
+          value={language}
+          onChange={(value) => update("language", value)}
           options={LANGUAGE_OPTIONS}
           disabled={disabled}
         />
       </div>
       <SettingSelect<ThinkingLevel>
         label="Thinking level"
-        value={state.thinkingLevel}
-        onChange={(value) => actions.update("thinkingLevel", value)}
+        value={thinking}
+        onChange={(value) => update("thinking_level", value)}
         options={THINKING_SELECT}
         disabled={disabled}
       />
@@ -182,14 +173,19 @@ function VoiceSection({ disabled }: { disabled: boolean }) {
 }
 
 function LineSection({ disabled }: { disabled: boolean }) {
-  const { state, actions } = useConfig();
+  const transport = usePrefsStore((state) => state.transport);
+  const ringback = usePrefsStore((state) => state.ringback);
+  const setPref = usePrefsStore((state) => state.set);
+  const proactive = useDraftField("proactive_audio") ?? false;
+  const autoEnd = useDraftField("auto_end_call") ?? true;
+  const update = useDraftStore((state) => state.update);
   return (
     <SetupSection title="Line">
-      <Field label="Transport" hint={TRANSPORT_HINT[state.transport]}>
+      <Field label="Transport" hint={TRANSPORT_HINT[transport]}>
         <Tabs<TransportKind>
           variant="segment"
-          value={state.transport}
-          onValueChange={(value) => actions.update("transport", value)}
+          value={transport}
+          onValueChange={(value) => setPref("transport", value)}
           className="w-full"
         >
           <TabsList className="w-full [&>*]:flex-1">
@@ -204,16 +200,16 @@ function LineSection({ disabled }: { disabled: boolean }) {
       >
         <Switch
           ariaLabel="Proactive audio"
-          checked={state.proactiveAudio}
-          onCheckedChange={(checked) => actions.update("proactiveAudio", checked)}
+          checked={proactive}
+          onCheckedChange={(checked) => update("proactive_audio", checked)}
           disabled={disabled}
         />
       </ToggleRow>
       <ToggleRow title="Ringback tone" description="Play a ringing tone while the line connects.">
         <Switch
           ariaLabel="Ringback tone"
-          checked={state.ringback}
-          onCheckedChange={(checked) => actions.update("ringback", checked)}
+          checked={ringback}
+          onCheckedChange={(checked) => setPref("ringback", checked)}
           disabled={disabled}
         />
       </ToggleRow>
@@ -223,8 +219,8 @@ function LineSection({ disabled }: { disabled: boolean }) {
       >
         <Switch
           ariaLabel="End call automatically"
-          checked={state.autoEndCall}
-          onCheckedChange={(checked) => actions.update("autoEndCall", checked)}
+          checked={autoEnd}
+          onCheckedChange={(checked) => update("auto_end_call", checked)}
           disabled={disabled}
         />
       </ToggleRow>

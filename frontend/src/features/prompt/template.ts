@@ -1,7 +1,7 @@
 /**
  * `{{ path }}` templates, mirroring `app/prompts/template.py`; keep the two in step.
  *
- * A path is a built-in value (`user_name`, `agent_name`, ...) or a dot path into the context
+ * A path is a built-in value (`caller_name`, `agent_name`, ...) or a dot path into the context
  * JSON, with list indexes as segments (`data.accounts.0.lender`).
  */
 

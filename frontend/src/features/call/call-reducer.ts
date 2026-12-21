@@ -1,4 +1,4 @@
-import type { CreditCallSessionResponse } from "@/types/gemini";
+import type { CallSessionResponse } from "@/types/agents";
 import type { Speaker, TransportKind } from "./transports/types";
 
 /**
@@ -30,7 +30,7 @@ export interface LogEntry {
 export interface CallState {
   status: CallStatus;
   transport: TransportKind | null;
-  session: CreditCallSessionResponse | null;
+  session: CallSessionResponse | null;
   dialedAt: number | null;
   connectedAt: number | null;
   endedAt: number | null;
@@ -61,7 +61,7 @@ export const initialCallState: CallState = {
 
 export type CallAction =
   | { type: "dial"; transport: TransportKind; at: number }
-  | { type: "ring"; session: CreditCallSessionResponse }
+  | { type: "ring"; session: CallSessionResponse }
   | { type: "connected"; at: number }
   | { type: "ending" }
   | { type: "ended"; reason: EndReason; at: number }

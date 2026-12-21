@@ -1,5 +1,5 @@
 import { createContext, use } from "react";
-import type { CreditCallSessionResponse } from "@/types/gemini";
+import type { CallSessionResponse } from "@/types/agents";
 import type { CallStatus, EndReason, LogEntry, Turn } from "./call-reducer";
 import type { TransportKind } from "./transports/types";
 
@@ -11,7 +11,7 @@ import type { TransportKind } from "./transports/types";
 export interface CallCore {
   status: CallStatus;
   transport: TransportKind | null;
-  session: CreditCallSessionResponse | null;
+  session: CallSessionResponse | null;
   dialedAt: number | null;
   connectedAt: number | null;
   endedAt: number | null;

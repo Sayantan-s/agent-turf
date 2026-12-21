@@ -1,148 +1,111 @@
 import { Eye, EyeOff, Loader2, Plus, Send, X } from "lucide-react";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/motion/button/base";
 import { Input } from "@/components/motion/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/motion/select";
 import { Switch } from "@/components/motion/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Field, Textarea, ToggleRow } from "@/components/field";
-import { useConfig } from "@/features/config/config-context";
-import type { ApiRequestConfig, ContextSource, HeaderRow } from "@/features/config/options";
+import { useDraftStore } from "@/features/agent/draft-store";
+import { templateQuery } from "@/features/agent/queries";
+import { useDraftField } from "@/features/agent/use-agent-draft";
+import type { ApiRequestConfig, ContextSource, HeaderRow } from "@/types/agents";
 import { formatBytes } from "@/features/prompt/template";
 import { formatTimeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useContextData } from "./context-data-context";
 import { checkBody, parsePasted, SENSITIVE_HEADER } from "./request";
 
-/** Where the context JSON comes from: the bundled sample, pasted JSON, or an API request. */
+/** Where the context JSON comes from: the agent's sample JSON, or an API request. */
 export function ContextSourceEditor({ readOnly }: { readOnly: boolean }) {
-  const { state, actions } = useConfig();
+  const source = useDraftField("context")?.source ?? "sample";
+  const templateId = useDraftStore((state) => state.templateId);
+  const updateContext = useDraftStore((state) => state.updateContext);
   return (
     <fieldset disabled={readOnly} className="flex flex-col gap-6">
       <Tabs<ContextSource>
         variant="segment"
-        value={state.contextSource}
-        onValueChange={(value) => actions.update("contextSource", value)}
+        value={source}
+        onValueChange={(value) => updateContext({ source: value })}
         className="w-full"
       >
         <TabsList className="w-full [&>*]:flex-1">
-          <TabsTrigger value="sample">Sample</TabsTrigger>
-          <TabsTrigger value="paste">Paste JSON</TabsTrigger>
+          <TabsTrigger value="sample">Sample JSON</TabsTrigger>
           <TabsTrigger value="api">API request</TabsTrigger>
         </TabsList>
       </Tabs>
-      {state.contextSource === "sample" ? <SamplePane /> : state.contextSource === "paste" ? <PastePane /> : <ApiPane />}
+      {/* Remounts per template, so a template switch reloads the text. */}
+      {source === "sample" ? <SamplePane key={templateId} /> : <ApiPane />}
     </fieldset>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="text-sm tabular-nums">{value}</dd>
-    </div>
-  );
-}
+const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 
+/**
+ * The JSON this agent is tested with. Edits apply as soon as they parse; while the text is
+ * invalid the agent keeps the last valid object, so a half-typed edit never breaks a call.
+ */
 function SamplePane() {
-  const { actions } = useConfig();
-  const { state, meta, actions: data } = useContextData();
-  const sample = state.sample;
+  const queryClient = useQueryClient();
+  const templateId = useDraftStore((state) => state.templateId);
+  const updateContext = useDraftStore((state) => state.updateContext);
+  const [text, setText] = useState(() => pretty(useDraftStore.getState().draft?.context.sample ?? {}));
+  const parsed = parsePasted(text);
+  const empty = !text.trim();
 
-  return (
-    <div className="flex flex-col gap-4 rounded-panel border border-border bg-card p-5">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">Bundled demo bureau report</h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          A CRIF report shipped with the backend. Good for trying prompts before you wire up real data.
-        </p>
-      </div>
-      {sample.status === "error" ? (
-        <div className="flex items-center justify-between gap-3 text-xs text-hangup">
-          <span>{sample.error}</span>
-          <Button variant="ghost" size="sm" onClick={data.retrySample}>
-            Retry
-          </Button>
-        </div>
-      ) : (
-        <dl className="grid grid-cols-3 gap-4 border-t border-border pt-4">
-          <Stat label="Fields" value={sample.status === "ready" ? String(meta.fieldCount) : "—"} />
-          <Stat label="Size" value={sample.status === "ready" ? formatBytes(sample.sizeBytes) : "—"} />
-          <Stat label="Source" value="Backend" />
-        </dl>
-      )}
-      <div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={sample.status !== "ready"}
-          onClick={() => {
-            if (sample.status !== "ready") return;
-            actions.patch({ contextSource: "paste", pastedContext: JSON.stringify(sample.data, null, 2) });
-          }}
-        >
-          Edit a copy as JSON
-        </Button>
-      </div>
-    </div>
-  );
-}
+  const change = (next: string) => {
+    setText(next);
+    const result = parsePasted(next);
+    if (result.ok) updateContext({ sample: result.value });
+  };
 
-function PastePane() {
-  const { state, actions } = useConfig();
-  const { state: data } = useContextData();
-  const parsed = parsePasted(state.pastedContext);
-  const empty = !state.pastedContext.trim();
-  const sample = data.sample;
+  const resetToTemplate = () => {
+    if (!templateId) return;
+    const template = queryClient.getQueryData(templateQuery(templateId).queryKey);
+    if (template) change(pretty(template.definition.context.sample));
+  };
 
   return (
     <Field
-      label="Context JSON"
-      htmlFor="pasted-context"
-      error={empty ? null : parsed.ok ? null : parsed.error}
-      hint={empty ? "Paste the JSON object the agent should read from." : parsed.ok ? "Valid JSON object." : undefined}
+      label="Sample JSON"
+      htmlFor="sample-context"
+      error={empty ? null : parsed.ok ? null : `${parsed.error} The agent keeps the last valid JSON.`}
+      hint={parsed.ok ? "The JSON this agent is tested with. Comes from the template; edit freely." : undefined}
     >
       {/* Shares the label's line. */}
       <div className="-mt-8 flex justify-end gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!parsed.ok}
-          onClick={() => parsed.ok && actions.update("pastedContext", JSON.stringify(parsed.value, null, 2))}
-        >
+        <Button variant="ghost" size="sm" disabled={!parsed.ok} onClick={() => parsed.ok && setText(pretty(parsed.value))}>
           Format
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={sample.status !== "ready"}
-          onClick={() => sample.status === "ready" && actions.update("pastedContext", JSON.stringify(sample.data, null, 2))}
-        >
-          Load sample
+        <Button variant="ghost" size="sm" disabled={!templateId} onClick={resetToTemplate}>
+          Reset to template sample
         </Button>
       </div>
       <Textarea
-        id="pasted-context"
+        id="sample-context"
         rows={20}
         spellCheck={false}
         invalid={!empty && !parsed.ok}
-        value={state.pastedContext}
-        placeholder='{ "data": { "credit_report_v3": { … } } }'
-        onChange={(event) => actions.update("pastedContext", event.target.value)}
+        value={text}
+        placeholder='{ "data": { … } }'
+        onChange={(event) => change(event.target.value)}
         className="font-mono text-xs leading-5"
       />
     </Field>
   );
 }
 
-const newRow = (): HeaderRow => ({ id: crypto.randomUUID(), key: "", value: "" });
+const newRow = (): HeaderRow => ({ id: crypto.randomUUID(), key: "", value: "", secret: false });
 
 function ApiPane() {
-  const { state, actions } = useConfig();
   const context = useContextData();
-  const request = state.api;
-  const set = (next: Partial<ApiRequestConfig>) => actions.update("api", { ...request, ...next });
+  const config = useDraftField("context");
+  const updateContext = useDraftStore((state) => state.updateContext);
+  if (!config) return null;
+  const request = config.api;
+  const set = (next: Partial<ApiRequestConfig>) => updateContext({ api: { ...request, ...next } });
   const body = checkBody(request);
 
   const send = () => {
@@ -171,7 +134,7 @@ function ApiPane() {
             onKeyDown={(event) => {
               if (event.key === "Enter") send();
             }}
-            placeholder="https://api.example.com/credit-report"
+            placeholder="https://api.example.com/context"
             aria-label="Request URL"
             type="url"
             spellCheck={false}
@@ -199,12 +162,12 @@ function ApiPane() {
           <p className="text-xs text-muted-foreground">No headers. Add an Authorization header if the API needs one.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {request.headers.map((row) => (
+            {request.headers.map((row, index) => (
               <HeaderRowEditor
-                key={row.id}
+                key={row.id ?? index}
                 row={row}
-                onChange={(next) => set({ headers: request.headers.map((item) => (item.id === row.id ? next : item)) })}
-                onRemove={() => set({ headers: request.headers.filter((item) => item.id !== row.id) })}
+                onChange={(next) => set({ headers: request.headers.map((item, i) => (i === index ? next : item)) })}
+                onRemove={() => set({ headers: request.headers.filter((_, i) => i !== index) })}
               />
             ))}
           </ul>
@@ -235,8 +198,8 @@ function ApiPane() {
       >
         <Switch
           ariaLabel="Re-fetch when a call starts"
-          checked={state.refetchOnCall}
-          onCheckedChange={(checked) => actions.update("refetchOnCall", checked)}
+          checked={config.refetch_on_call}
+          onCheckedChange={(checked) => updateContext({ refetch_on_call: checked })}
         />
       </ToggleRow>
     </div>
@@ -278,7 +241,8 @@ function HeaderRowEditor({ row, onChange, onRemove }: { row: HeaderRow; onChange
     <li className="flex items-center gap-2">
       <Input
         value={row.key}
-        onChange={(key) => onChange({ ...row, key })}
+        // Credential-looking headers are marked secret; phase 2 stores those write-only.
+        onChange={(key) => onChange({ ...row, key, secret: SENSITIVE_HEADER.test(key) })}
         placeholder="Header"
         aria-label="Header name"
         spellCheck={false}
@@ -287,7 +251,7 @@ function HeaderRowEditor({ row, onChange, onRemove }: { row: HeaderRow; onChange
         classNames={field}
       />
       <Input
-        value={row.value}
+        value={row.value ?? ""}
         onChange={(value) => onChange({ ...row, value })}
         placeholder="Value"
         aria-label={`${row.key || "Header"} value`}

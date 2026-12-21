@@ -4,7 +4,8 @@ import { Button } from "@/components/motion/button/base";
 import { Loader } from "@/components/motion/loader";
 import { useCall } from "@/features/call/call-context";
 import { isInCall } from "@/features/call/call-reducer";
-import { useConfig } from "@/features/config/config-context";
+import { useDraftStore } from "@/features/agent/draft-store";
+import { useAgentDraft, useDraftActions, useDraftField } from "@/features/agent/use-agent-draft";
 import { useContextData } from "@/features/context/context-data-context";
 import { ContextSourceEditor } from "@/features/context/context-source-editor";
 import { cn } from "@/lib/utils";
@@ -12,10 +13,15 @@ import { PromptEditor, type PromptEditorHandle } from "./editor/prompt-editor";
 import { ShowValuesContext } from "./editor/variable-display";
 import { type StudioTab, type TemplateStatus, usePrompt } from "./prompt-context";
 import { Status, STUDIO_SCROLLER, StudioFooter, StudioFrame, StudioToolbar, TOUCH_TARGET } from "./studio-frame";
-import { genderMismatch } from "./template";
+import { extractVariables, genderMismatch } from "./template";
 import { VariablesPanel } from "./variables-panel";
 
 type TemplateTab = Exclude<StudioTab, "context">;
+
+/** True when the prompt uses `{{context}}` or any path into the context JSON. */
+function readsContext(template: string, builtins: Record<string, string>): boolean {
+  return extractVariables(template).some((path) => path === "context" || !(path in builtins));
+}
 
 /** The studio's panes. Loaded on demand, because it carries the editor (TipTap + ProseMirror). */
 export function StudioBody() {
@@ -102,21 +108,20 @@ function TemplatePane({
   editorRef: React.RefObject<PromptEditorHandle | null>;
 }) {
   const { meta, actions } = usePrompt();
-  const { state: config, actions: configActions } = useConfig();
+  const autoEndCall = useDraftField("auto_end_call") ?? false;
+  const update = useDraftStore((state) => state.update);
+  const { resetField } = useDraftActions();
+  const { status: draftStatus, error: draftError, retry } = useAgentDraft();
   const template = tab === "opening" ? meta.opening : meta.system;
-  const key = tab === "opening" ? "openingLine" : "systemPrompt";
+  const key = tab === "opening" ? "greeting" : "system_prompt";
   const copy = COPY[tab];
   // The backend appends these to whatever is written here, so say so instead of hiding it.
   const description =
-    tab === "system" && config.autoEndCall
+    tab === "system" && autoEndCall
       ? "Persona, rules and call flow, written for speech. Hang-up instructions are added for you."
       : copy.description;
-  const defaults = meta.defaults.status === "ready" ? meta.defaults.defaults : null;
-  const fallback = defaults ? (tab === "opening" ? defaults.opening_lines[config.agentGender] : defaults.system_prompt) : null;
-  const status = fallback === null ? null : template;
-
-  // Matching the default again counts as not edited, so a gender switch keeps updating it.
-  const onChange = (text: string) => configActions.update(key, text === fallback ? null : text);
+  const status = template;
+  const onChange = (text: string) => update(key, text);
 
   return (
     <>
@@ -148,11 +153,11 @@ function TemplatePane({
       </StudioToolbar>
 
       <div className={cn(STUDIO_SCROLLER, status && "bg-card")}>
-        {meta.defaults.status === "error" ? (
+        {draftStatus === "error" ? (
           <div className="flex max-w-md flex-col items-start gap-3 px-5 py-5 sm:px-6">
-            <p className="text-sm">Couldn&apos;t load the default prompts</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">{meta.defaults.error}</p>
-            <Button variant="outline" size="sm" onClick={actions.retryDefaults}>
+            <p className="text-sm">Couldn&apos;t load the agent</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{draftError}</p>
+            <Button variant="outline" size="sm" onClick={retry}>
               Try again
             </Button>
           </div>
@@ -181,11 +186,11 @@ function TemplatePane({
           size="sm"
           className={TOUCH_TARGET}
           disabled={!status?.edited || readOnly}
-          onClick={() => configActions.update(key, null)}
+          onClick={() => resetField(key)}
         >
           <RotateCcw className="size-3" aria-hidden />
           <span>
-            Reset<span className="hidden sm:inline"> to default</span>
+            Reset<span className="hidden sm:inline"> to template</span>
           </span>
         </Button>
         <Button size="sm" className={TOUCH_TARGET} onClick={actions.closeStudio}>
@@ -197,9 +202,10 @@ function TemplatePane({
 }
 
 function TemplateHealth({ tab, status }: { tab: TemplateTab; status: TemplateStatus }) {
-  const { state: config } = useConfig();
+  const gender = useDraftField("gender") ?? "female";
   const { meta } = useContextData();
-  if (status.unresolved.length > 0 && (meta.data !== null || meta.source !== "sample")) {
+  const { builtins } = useAgentDraft();
+  if (status.unresolved.length > 0 && meta.data !== null) {
     const [first, ...rest] = status.unresolved;
     return (
       <Status tone="error">
@@ -208,14 +214,14 @@ function TemplateHealth({ tab, status }: { tab: TemplateTab; status: TemplateSta
       </Status>
     );
   }
-  if (tab === "system" && !/\{\{\s*credit_context\s*\}\}/.test(status.template)) {
-    return <Status tone="warning">No {"{{credit_context}}"}: the agent won&apos;t see the report</Status>;
+  if (tab === "system" && !readsContext(status.template, builtins)) {
+    return <Status tone="warning">No context variables: the agent won&apos;t see the data</Status>;
   }
   // The default persona quotes both verb forms on purpose; only the opening line is spoken as-is.
-  if (tab === "opening" && genderMismatch(status.template, config.agentGender)) {
+  if (tab === "opening" && genderMismatch(status.template, gender)) {
     return (
       <Status tone="warning">
-        Uses {config.agentGender === "male" ? "feminine" : "masculine"} verb forms, but the agent speaks as {config.agentGender}
+        Uses {gender === "male" ? "feminine" : "masculine"} verb forms, but the agent speaks as {gender}
       </Status>
     );
   }

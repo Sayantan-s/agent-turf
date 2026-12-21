@@ -80,8 +80,7 @@ export function VariablesPanel({ onInsert }: { onInsert: Insert | null }) {
         <Group title="Context">
           {meta.tree.length === 0 ? (
             <p className="px-2 py-2 text-xs leading-relaxed text-muted-foreground">
-              {context.meta.error ??
-                (context.state.sample.status === "loading" ? "Loading the sample…" : "No fields in this context.")}
+              {context.meta.error ?? "No fields in this context."}
             </p>
           ) : matches ? (
             matches.length ? (

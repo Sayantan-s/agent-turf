@@ -1,4 +1,4 @@
-import type { ApiRequestConfig } from "@/features/config/options";
+import type { ApiRequestConfig } from "@/types/agents";
 import type { ContextFetchRequest } from "@/types/gemini";
 
 export interface ApiSnapshot {
@@ -17,7 +17,7 @@ export const requestSignature = (request: ApiRequestConfig) =>
   JSON.stringify([
     request.method,
     request.url.trim(),
-    request.headers.filter((row) => row.key.trim()).map((row) => [row.key.trim(), row.value]),
+    request.headers.filter((row) => row.key.trim()).map((row) => [row.key.trim(), row.value ?? ""]),
     request.method === "POST" ? request.body.trim() : "",
   ]);
 
@@ -44,7 +44,7 @@ export function toFetchPayload(request: ApiRequestConfig, body: unknown): Contex
     method: request.method,
     url: request.url.trim(),
     headers: Object.fromEntries(
-      request.headers.filter((row) => row.key.trim()).map((row) => [row.key.trim(), row.value]),
+      request.headers.filter((row) => row.key.trim()).map((row) => [row.key.trim(), row.value ?? ""]),
     ),
     body,
   };

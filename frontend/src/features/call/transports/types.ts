@@ -1,4 +1,4 @@
-import type { CreditCallSessionResponse } from "@/types/gemini";
+import type { CallSessionResponse } from "@/types/agents";
 
 export type Speaker = "agent" | "caller";
 
@@ -29,7 +29,7 @@ export interface CallTransport {
 }
 
 export interface ConnectOptions {
-  session: CreditCallSessionResponse;
+  session: CallSessionResponse;
   audioElement: HTMLAudioElement;
   /** Let the agent hang up once the conversation is over. */
   autoEndCall: boolean;

@@ -7,8 +7,9 @@ import { type CallStatus, isInCall } from "@/features/call/call-reducer";
 import { useCall, useCallActions } from "@/features/call/call-context";
 import { useCallReadiness } from "./use-call-readiness";
 import { useCallAgentName, useConfiguredAgentName } from "@/features/agent/use-agent-name";
-import { useConfig } from "@/features/config/config-context";
-import { LANGUAGE_OPTIONS } from "@/features/config/options";
+import { useDraftField } from "@/features/agent/use-agent-draft";
+import { LANGUAGE_OPTIONS } from "@/features/agent/options";
+import { usePrefsStore } from "@/features/playground/prefs-store";
 import { EASE_OUT, SPRING_PRESS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 import { CallButton } from "./call-button";
@@ -34,8 +35,8 @@ const TRANSPORT_LABEL = { webrtc: "WebRTC", websocket: "WebSocket relay" } as co
 /** Line status chip: what the line is doing and how it travels. */
 export function PhoneLine() {
   const { status, transport: activeTransport, micMuted, callerAnalyser } = useCall();
-  const { state: config } = useConfig();
-  const transport = activeTransport ?? config.transport;
+  const preferred = usePrefsStore((state) => state.transport);
+  const transport = activeTransport ?? preferred;
   const live = status === "live";
 
   return (
@@ -114,19 +115,20 @@ function statusLine(status: CallStatus, endReason: string | null, agentName: str
 /** Who you're calling and what the line is doing; status text crossfades in place. */
 export function PhoneIdentity() {
   const { status, connectedAt, endReason, error } = useCall();
-  const { state: config } = useConfig();
+  const draftLanguage = useDraftField("language") ?? "";
+  const description = useDraftField("description");
   const callName = useCallAgentName();
   const configuredName = useConfiguredAgentName();
   // During a call, who it reached; otherwise who the next call will reach.
   const agentName = isInCall(status) ? callName : configuredName;
-  const language = LANGUAGE_OPTIONS.find((option) => option.value === config.language)?.label ?? config.language;
+  const language = LANGUAGE_OPTIONS.find((option) => option.value === draftLanguage)?.label ?? draftLanguage;
   const reduce = useReducedMotion();
   const key = status === "live" ? "live" : `${status}-${endReason ?? ""}`;
 
   return (
     <div className="flex flex-col items-center gap-1 text-center">
       <h1 className="max-w-full truncate px-4 text-[28px] leading-tight font-semibold tracking-[-0.02em]">{agentName}</h1>
-      <p className="text-sm text-muted-foreground">Credit expert · {language}</p>
+      <p className="max-w-full truncate px-4 text-sm text-muted-foreground">{description || language}</p>
       <div className="mt-2 grid h-6 place-items-center text-[15px]" aria-live="polite">
         <AnimatePresence initial={false}>
           <motion.span

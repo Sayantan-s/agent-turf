@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { fetchHealth } from "@/lib/api";
+import { queryKeys } from "@/lib/query-client";
 import type { HealthResponse } from "@/types/gemini";
 
 export type HealthState =
@@ -7,19 +8,14 @@ export type HealthState =
   | { status: "ok"; data: HealthResponse }
   | { status: "unreachable" };
 
-/** One-shot backend check on load. */
+/** Backend check, repeated so the top bar notices the server coming back. */
 export function useHealth(): HealthState {
-  const [state, setState] = useState<HealthState>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchHealth()
-      .then((data) => !cancelled && setState({ status: "ok", data }))
-      .catch(() => !cancelled && setState({ status: "unreachable" }));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return state;
+  const { data, isPending } = useQuery({
+    queryKey: queryKeys.health,
+    queryFn: fetchHealth,
+    refetchInterval: 15_000,
+    retry: false,
+  });
+  if (data) return { status: "ok", data };
+  return isPending ? { status: "loading" } : { status: "unreachable" };
 }

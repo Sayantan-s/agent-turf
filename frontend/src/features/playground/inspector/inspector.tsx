@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { useCall } from "@/features/call/call-context";
 import { EventLog } from "./event-log";
-import { Report } from "./report";
+import { Highlights } from "./highlights";
 import { Transcript } from "./transcript";
 
-type InspectorTab = "transcript" | "events" | "report";
+type InspectorTab = "transcript" | "events" | "highlights";
 
 export function Inspector() {
   const [tab, setTab] = useState<InspectorTab>("transcript");
@@ -20,7 +20,7 @@ export function Inspector() {
             {turnCount > 0 ? <span className="ml-1.5 text-muted-foreground tabular-nums">{turnCount}</span> : null}
           </TabsTrigger>
           <TabsTrigger value="events">Events</TabsTrigger>
-          <TabsTrigger value="report">Report</TabsTrigger>
+          <TabsTrigger value="highlights">Highlights</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="transcript" className="mt-0 min-h-0 flex-1 rounded-none focus-visible:ring-inset">
@@ -29,8 +29,8 @@ export function Inspector() {
       <TabsContent value="events" className="mt-0 min-h-0 flex-1 rounded-none focus-visible:ring-inset">
         <EventLog />
       </TabsContent>
-      <TabsContent value="report" className="mt-0 min-h-0 flex-1 rounded-none focus-visible:ring-inset">
-        <Report />
+      <TabsContent value="highlights" className="mt-0 min-h-0 flex-1 rounded-none focus-visible:ring-inset">
+        <Highlights />
       </TabsContent>
     </Tabs>
   );

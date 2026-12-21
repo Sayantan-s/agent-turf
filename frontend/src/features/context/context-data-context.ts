@@ -1,15 +1,9 @@
 import { createContext, use } from "react";
-import type { ContextSource } from "@/features/config/options";
+import type { ContextSource } from "@/types/agents";
 import type { ApiSnapshot } from "./request";
-
-export type SampleState =
-  | { status: "loading" }
-  | { status: "ready"; data: Record<string, unknown>; sizeBytes: number }
-  | { status: "error"; error: string };
 
 export interface ContextDataValue {
   state: {
-    sample: SampleState;
     snapshot: ApiSnapshot | null;
     sending: boolean;
     sendError: string | null;
@@ -17,9 +11,8 @@ export interface ContextDataValue {
   actions: {
     /** Runs the configured API request and keeps its response as the context. */
     send: () => Promise<Record<string, unknown>>;
-    /** The context to send with a call: undefined means the backend's sample. */
-    resolveForCall: () => Promise<Record<string, unknown> | undefined>;
-    retrySample: () => void;
+    /** The context to send with a call: the draft's sample, or the API response. */
+    resolveForCall: () => Promise<Record<string, unknown>>;
   };
   meta: {
     source: ContextSource;

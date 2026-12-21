@@ -1,5 +1,4 @@
 import { createContext, use } from "react";
-import type { PromptDefaultsResponse } from "@/types/gemini";
 import type { DataNode, JsonKind, TemplateValues } from "./template";
 
 export type StudioTab = "context" | "opening" | "system";
@@ -12,14 +11,10 @@ export interface VariableEntry {
   description?: string;
 }
 
-export type DefaultsState =
-  | { status: "loading" }
-  | { status: "ready"; defaults: PromptDefaultsResponse }
-  | { status: "error"; error: string };
-
 export interface TemplateStatus {
-  /** The text the agent gets: the user's edit, or the default. */
+  /** The text the agent gets. */
   template: string;
+  /** Differs from the template it came from. */
   edited: boolean;
   unresolved: string[];
 }
@@ -30,10 +25,8 @@ export interface PromptContextValue {
     openStudio: (tab?: StudioTab) => void;
     closeStudio: () => void;
     setTab: (tab: StudioTab) => void;
-    retryDefaults: () => void;
   };
   meta: {
-    defaults: DefaultsState;
     values: TemplateValues;
     /** Context JSON the variables resolve against (null while unavailable). */
     data: Record<string, unknown> | null;

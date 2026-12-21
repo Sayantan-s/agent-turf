@@ -1,36 +1,64 @@
 import { toast } from "@/components/motion/animated-toast-stack";
+import { Input } from "@/components/motion/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Field, SetupSection } from "@/components/field";
-import { AgentNameField } from "@/features/agent/agent-name-field";
-import { useConfig } from "@/features/config/config-context";
-import { type AgentGender, DEFAULT_VOICE, voiceGender } from "@/features/config/options";
+import { useDraftStore } from "@/features/agent/draft-store";
+import { type AgentGender, DEFAULT_VOICE, voiceGender } from "@/features/agent/options";
+import { useAgentNameError, useDraftActions, useDraftField } from "@/features/agent/use-agent-draft";
+
+const DESCRIPTION_MAX = 140;
 
 const GENDER_HINT: Record<AgentGender, string> = {
   female: "Hindi verbs in the feminine: “मैं बोल रही हूँ”.",
   male: "Hindi verbs in the masculine: “मैं बोल रहा हूँ”.",
 };
 
-/** Who picks up: a name, and the grammatical gender Hindi needs for every first-person verb. */
-export function AgentSection({ disabled }: { disabled: boolean }) {
-  const { state, actions } = useConfig();
+const FIELD_LABEL = { label: "px-0 text-[13px] font-normal text-foreground/85" };
 
-  const changeGender = (gender: AgentGender) => {
-    if (gender === state.agentGender) return;
-    const current = voiceGender(state.voice);
-    if (current && current !== gender) {
-      const voice = DEFAULT_VOICE[gender];
-      actions.patch({ agentGender: gender, voice });
-      toast(`Voice switched to ${voice}`, { description: `${state.voice} is a ${current} voice. Pick another under Voice & model.` });
-    } else {
-      actions.update("agentGender", gender);
+/** Who picks up: a name, a one-line role, and the grammatical gender Hindi needs. */
+export function AgentSection({ disabled }: { disabled: boolean }) {
+  const name = useDraftField("name") ?? "";
+  const description = useDraftField("description") ?? "";
+  const gender = useDraftField("gender") ?? "female";
+  const nameError = useAgentNameError();
+  const update = useDraftStore((state) => state.update);
+  const { setGender } = useDraftActions();
+
+  const changeGender = (next: AgentGender) => {
+    if (next === gender) return;
+    const voice = useDraftStore.getState().draft?.voice ?? "";
+    const current = voiceGender(voice);
+    setGender(next);
+    if (current && current !== next) {
+      toast(`Voice switched to ${DEFAULT_VOICE[next]}`, {
+        description: `${voice} is a ${current} voice. Pick another under Voice & model.`,
+      });
     }
   };
 
   return (
     <SetupSection title="Agent">
-      <AgentNameField disabled={disabled} />
-      <Field label="Speaks as" hint={GENDER_HINT[state.agentGender]}>
-        <Tabs<AgentGender> variant="segment" value={state.agentGender} onValueChange={changeGender} className="w-full">
+      <Input
+        label="Name"
+        value={name}
+        onChange={(value) => update("name", value)}
+        error={nameError ?? undefined}
+        disabled={disabled}
+        classNames={FIELD_LABEL}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <Input
+        label="Role"
+        value={description}
+        onChange={(value) => update("description", value)}
+        error={description.length > DESCRIPTION_MAX ? `Keep it under ${DESCRIPTION_MAX} characters.` : undefined}
+        disabled={disabled}
+        classNames={FIELD_LABEL}
+        autoComplete="off"
+      />
+      <Field label="Speaks as" hint={GENDER_HINT[gender]}>
+        <Tabs<AgentGender> variant="segment" value={gender} onValueChange={changeGender} className="w-full">
           <TabsList className="w-full [&>*]:flex-1">
             <TabsTrigger value="female">Female</TabsTrigger>
             <TabsTrigger value="male">Male</TabsTrigger>

@@ -24,7 +24,7 @@ export function VariablePill({ node, selected }: ReactNodeViewProps) {
   // Until the sample's preview copy arrives, context paths are unknown, not wrong.
   const pending = !lookup.found && meta.data === null && !Object.hasOwn(meta.values, path);
   const title = lookup.found
-    ? path === "credit_context"
+    ? path === "context"
       ? "The whole context JSON"
       : formatValue(lookup.value).slice(0, 280) || "(empty)"
     : pending
@@ -36,7 +36,7 @@ export function VariablePill({ node, selected }: ReactNodeViewProps) {
       as="span"
       data-variable={path}
       data-state={lookup.found ? "resolved" : pending ? "pending" : "missing"}
-      title={lookup.found && path !== "credit_context" ? `${path} = ${title}` : title}
+      title={lookup.found && path !== "context" ? `${path} = ${title}` : title}
       aria-label={lookup.found ? `Variable ${path}, ${previewValue(lookup.value)}` : `Variable ${path}, unresolved`}
       className={cn(
         "mx-px inline rounded-md align-baseline",

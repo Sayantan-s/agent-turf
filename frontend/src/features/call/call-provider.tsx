@@ -7,12 +7,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { toast } from "@/components/motion/animated-toast-stack";
-import { saveAgentProfile } from "@/features/agent/agent-profiles";
-import { useConfig } from "@/features/config/config-context";
-import { needsOpeningNudge } from "@/features/config/options";
+import { useDraftStore } from "@/features/agent/draft-store";
+import { needsOpeningNudge } from "@/features/agent/options";
 import { useContextData } from "@/features/context/context-data-context";
-import { ApiError, createCreditCallSession } from "@/lib/api";
+import { usePrefsStore } from "@/features/playground/prefs-store";
+import { ApiError, createCall } from "@/lib/api";
 import { playHangupTone, startRingback } from "@/lib/tones";
 import {
   ActionsContext,
@@ -38,15 +39,19 @@ const errorMessage = (error: unknown, fallback: string) => {
   return error instanceof Error && error.message ? error.message : fallback;
 };
 
+/** Written in the agent's language, so the nudge doesn't pull an English agent into Hindi. */
+const openingNudge = (language: string, firstMessage: string) =>
+  language.startsWith("hi")
+    ? `कॉल जुड़ गई है। कृपया तुरंत अपना पहला संदेश बोलिए: ${firstMessage}`
+    : `The call is connected. Say your first message now: ${firstMessage}`;
+
 const micDeniedMessage = (error: unknown) =>
   error instanceof DOMException && error.name === "NotAllowedError"
     ? "Microphone access was blocked. Allow it in the browser's site settings and call again."
     : null;
 
 export function CallProvider({ children }: { children: ReactNode }) {
-  const { state: config } = useConfig();
-  const configRef = useRef(config);
-  configRef.current = config;
+  const { mutateAsync: createSession } = useMutation({ mutationFn: createCall });
   const { actions: contextActions } = useContextData();
   const contextActionsRef = useRef(contextActions);
   contextActionsRef.current = contextActions;
@@ -124,45 +129,36 @@ export function CallProvider({ children }: { children: ReactNode }) {
     const audioElement = audioRef.current;
     if (!audioElement) return;
 
-    const cfg = configRef.current;
+    // Read at call time: the call uses the draft and prefs as they are when it's placed.
+    const definition = useDraftStore.getState().draft;
+    const prefs = usePrefsStore.getState();
+    if (!definition) return;
     const attempt = (attemptRef.current += 1);
     const stale = () => attempt !== attemptRef.current;
-    dispatch({ type: "dial", transport: cfg.transport, at: Date.now() });
+    dispatch({ type: "dial", transport: prefs.transport, at: Date.now() });
 
     try {
       // Re-fetches the API here when asked to, so the agent reads fresh data.
-      const creditContext = await contextActionsRef.current.resolveForCall();
+      const context = await contextActionsRef.current.resolveForCall();
       if (stale()) return;
 
-      const agentName = cfg.agentName.trim();
-      saveAgentProfile({ name: agentName, gender: cfg.agentGender, voice: cfg.voice });
-
-      const session = await createCreditCallSession({
-        user_name: cfg.callerName.trim(),
-        agent_name: agentName,
-        agent_gender: cfg.agentGender,
-        credit_context: creditContext,
-        first_message_template: cfg.openingLine ?? undefined,
-        system_prompt_template: cfg.systemPrompt ?? undefined,
-        model: cfg.model,
-        voice: cfg.voice,
-        language: cfg.language,
-        thinking_level: cfg.thinkingLevel,
-        proactive_audio: cfg.proactiveAudio,
-        auto_end_call: cfg.autoEndCall,
+      const session = await createSession({
+        definition,
+        caller_name: prefs.callerName.trim(),
+        context,
         issue_auth_token: true,
       });
       if (stale()) return;
 
       dispatch({ type: "ring", session });
-      if (cfg.ringback) stopRingbackRef.current = startRingback();
+      if (prefs.ringback) stopRingbackRef.current = startRingback();
 
-      const connect = await loadConnector(cfg.transport);
+      const connect = await loadConnector(prefs.transport);
       if (stale()) return;
       const transport = await connect({
         session,
         audioElement,
-        autoEndCall: cfg.autoEndCall,
+        autoEndCall: definition.auto_end_call,
         events: makeEvents(attempt),
       });
       if (stale()) {
@@ -175,11 +171,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       setAnalysers({ agent: transport.getAgentAnalyser(), caller: transport.getCallerAnalyser() });
       dispatch({ type: "connected", at: Date.now() });
 
-      if (needsOpeningNudge(cfg.model)) {
-        await transport.sendText(
-          `कॉल जुड़ गई है। कृपया तुरंत अपना पहला संदेश बोलिए: ${session.first_message}`,
-          "app",
-        );
+      if (needsOpeningNudge(definition.model)) {
+        await transport.sendText(openingNudge(definition.language, session.first_message), "app");
         dispatch({ type: "log", entry: "opening.nudge", at: Date.now() });
       }
     } catch (error) {
@@ -190,7 +183,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "failed", error: message, at: Date.now() });
       toast.error("Call failed", { description: message });
     }
-  }, [makeEvents, stopRingback, teardown]);
+  }, [createSession, makeEvents, stopRingback, teardown]);
 
   const hangUp = useCallback(async () => {
     const { status } = stateRef.current;

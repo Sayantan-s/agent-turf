@@ -1,15 +1,17 @@
 import type {
+  CallSessionResponse,
+  CreateCallRequest,
+  TemplateDetail,
+  TemplateListResponse,
+} from "../types/agents";
+import type {
   ContextFetchRequest,
   ContextFetchResponse,
-  CreateCreditCallRequest,
   CreateInteractionRequest,
   CreateLiveSessionRequest,
-  CreditCallSessionResponse,
   HealthResponse,
   InteractionResponse,
   LiveSessionResponse,
-  PromptDefaultsResponse,
-  SampleCreditContextResponse,
 } from "../types/gemini";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
@@ -92,14 +94,14 @@ export async function createLiveSession(
   return parseJsonOrThrow<LiveSessionResponse>(response);
 }
 
-export async function fetchSampleCreditContext(): Promise<SampleCreditContextResponse> {
-  const response = await fetch(apiUrl("/api/v1/credit-call/sample-context"));
-  return parseJsonOrThrow<SampleCreditContextResponse>(response);
+export async function listTemplates(): Promise<TemplateListResponse> {
+  const response = await fetch(apiUrl("/api/v1/templates"));
+  return parseJsonOrThrow<TemplateListResponse>(response);
 }
 
-export async function fetchPromptDefaults(): Promise<PromptDefaultsResponse> {
-  const response = await fetch(apiUrl("/api/v1/credit-call/defaults"));
-  return parseJsonOrThrow<PromptDefaultsResponse>(response);
+export async function getTemplate(id: string): Promise<TemplateDetail> {
+  const response = await fetch(apiUrl(`/api/v1/templates/${encodeURIComponent(id)}`));
+  return parseJsonOrThrow<TemplateDetail>(response);
 }
 
 /** Fetches context JSON from a user-configured API through the backend (no CORS). */
@@ -116,16 +118,13 @@ export async function fetchContext(
   return parseJsonOrThrow<ContextFetchResponse>(response);
 }
 
-export async function createCreditCallSession(
-  payload: CreateCreditCallRequest,
-): Promise<CreditCallSessionResponse> {
-  console.log("Creating credit call session with payload:", payload);
-  const response = await fetch(apiUrl("/api/v1/credit-call/sessions"), {
+export async function createCall(payload: CreateCallRequest): Promise<CallSessionResponse> {
+  const response = await fetch(apiUrl("/api/v1/calls"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  return parseJsonOrThrow<CreditCallSessionResponse>(response);
+  return parseJsonOrThrow<CallSessionResponse>(response);
 }
 
 export function buildLiveWebSocketUrl(

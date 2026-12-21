@@ -10,7 +10,7 @@ import { SPRING_PRESS } from "@/lib/ease";
 import { formatTimeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const SOURCE_LABEL = { sample: "Built-in sample", paste: "Pasted JSON", api: "API request" } as const;
+const SOURCE_LABEL = { sample: "Sample JSON", api: "API request" } as const;
 
 /** One row per thing the agent is told; each opens the studio on its tab. */
 export function PromptsSection() {
@@ -27,7 +27,7 @@ export function PromptsSection() {
   })();
 
   const unresolved = (count: number) => (count ? (count > 1 ? `${count} variables don't resolve` : "1 variable doesn't resolve") : null);
-  const countable = context.meta.data !== null || context.meta.source !== "sample";
+  const countable = context.meta.data !== null;
   const openingIssue = countable ? unresolved(meta.opening?.unresolved.length ?? 0) : null;
   const systemIssue = countable ? unresolved(meta.system?.unresolved.length ?? 0) : null;
 
@@ -40,17 +40,17 @@ export function PromptsSection() {
         <SummaryRow
           tab="opening"
           title="Opening line"
-          badge={meta.opening?.edited ? "Edited" : "Default"}
+          badge={meta.opening?.edited ? "Edited" : "From template"}
           error={Boolean(openingIssue)}
           lines={2}
           onOpen={actions.openStudio}
         >
-          {openingIssue ?? (meta.opening ? <span lang="hi">{renderTemplate(meta.opening.template, meta.values, meta.data ?? {})}</span> : "Loading…")}
+          {openingIssue ?? (meta.opening ? <span>{renderTemplate(meta.opening.template, meta.values, meta.data ?? {})}</span> : "Loading…")}
         </SummaryRow>
         <SummaryRow
           tab="system"
           title="System prompt"
-          badge={meta.system?.edited ? "Edited" : "Default"}
+          badge={meta.system?.edited ? "Edited" : "From template"}
           error={Boolean(systemIssue)}
           onOpen={actions.openStudio}
         >

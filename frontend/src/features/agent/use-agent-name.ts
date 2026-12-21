@@ -1,10 +1,9 @@
 import { useCall } from "@/features/call/call-context";
-import { useConfig } from "@/features/config/config-context";
+import { useDraftStore } from "./draft-store";
 
 /** The name in setup: what the next call will use. */
 export function useConfiguredAgentName(): string {
-  const { state } = useConfig();
-  return state.agentName.trim() || "Agent";
+  return useDraftStore((state) => state.draft?.name.trim() || "Agent");
 }
 
 /** The name the current or last call was placed with, falling back to setup. */

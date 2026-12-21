@@ -14,7 +14,7 @@ import { Button } from "@/components/motion/button/base";
 import type { Turn } from "@/features/call/call-reducer";
 import { useCall, useCallActions, useCallTurns } from "@/features/call/call-context";
 import { initialOf, useCallAgentName } from "@/features/agent/use-agent-name";
-import { useConfig } from "@/features/config/config-context";
+import { usePrefsStore } from "@/features/playground/prefs-store";
 import { formatDuration } from "@/lib/format";
 import { EmptyState } from "./empty-state";
 
@@ -62,8 +62,8 @@ const TurnRow = memo(function TurnRow({
 export function Transcript() {
   const turns = useCallTurns();
   const { status, connectedAt, dialedAt, session } = useCall();
-  const { state: config } = useConfig();
-  const callerName = session?.user_name ?? config.callerName.trim();
+  const configuredCaller = usePrefsStore((state) => state.callerName);
+  const callerName = session?.caller_name ?? configuredCaller.trim();
   const agentName = useCallAgentName();
   const origin = connectedAt ?? dialedAt ?? 0;
 
