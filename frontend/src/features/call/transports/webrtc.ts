@@ -142,8 +142,12 @@ export async function connectWebRtc({
       closedLocally = true;
       agentEnd.cancel();
       peer?.removeEventListener("track", attachAgentAnalyser);
+      // Cut the agent's voice now; the peer connection only closes once cancel has flushed.
+      audioElement.srcObject = null;
       try {
-        await connection.complete();
+        // Not `complete()`: that asks the server to finish the turn and keeps the peer open,
+        // so the agent would carry on talking after the caller hung up.
+        await connection.cancel();
       } finally {
         releaseLocal();
       }
