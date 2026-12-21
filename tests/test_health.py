@@ -16,7 +16,7 @@ def test_health_without_api_key() -> None:
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
-        "app_name": "pfm-v-agent",
+        "app_name": "agent.turf",
         "environment": "development",
         "gemini_configured": False,
         "gemini_api_version": "v1beta",

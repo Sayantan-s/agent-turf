@@ -1,7 +1,7 @@
 [project]
-name = "pfm-v-agent"
+name = "agent-turf"
 version = "0.1.0"
-description = "FastAPI backend with Gemini Live Interactions API"
+description = "agent.turf: configurable voice agents on Gemini Live"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

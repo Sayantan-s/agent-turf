@@ -1,6 +1,10 @@
-# pfm-v-agent
+# agent.turf
 
-FastAPI backend configured with `uv`, `pydantic` / `pydantic-settings`, `ruff`, and Google's `google-genai` **Interactions** and **Live Interactions** APIs (`v1beta`).
+A playground for configurable voice agents. Pick a template (Credit Advisor, Collections & EMI,
+Interview Coach, IT & HR Helpdesk), shape the agent's persona, voice, prompts and context, and ring
+it from the browser to test it.
+
+Built on a FastAPI backend configured with `uv`, `pydantic` / `pydantic-settings`, `ruff`, and Google's `google-genai` **Interactions** and **Live Interactions** APIs (`v1beta`).
 
 ## Setup
 

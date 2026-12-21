@@ -43,7 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(
         title=resolved_settings.app_name,
         version="0.1.0",
-        description="FastAPI backend powered by Gemini Interactions and Live Interactions APIs.",
+        description="agent.turf: configurable voice agents on Gemini Live.",
         debug=resolved_settings.debug,
         lifespan=lifespan,
     )

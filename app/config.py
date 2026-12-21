@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "pfm-v-agent"
+    app_name: str = "agent.turf"
     app_env: str = "development"
     debug: bool = False
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])

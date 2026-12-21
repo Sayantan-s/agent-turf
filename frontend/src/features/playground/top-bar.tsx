@@ -17,8 +17,8 @@ export function TopBar() {
     <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border px-5">
       <div className="flex items-center gap-2.5">
         <span aria-hidden className="size-2.5 rounded-full bg-accent" />
-        <span className="text-sm font-medium">Voice Playground</span>
-        <span className="hidden text-sm text-muted-foreground sm:inline">· Inbound calls</span>
+        <span className="text-sm font-medium">agent.turf</span>
+        <span className="hidden text-sm text-muted-foreground sm:inline">· Voice playground</span>
       </div>
       <div
         role="status"
