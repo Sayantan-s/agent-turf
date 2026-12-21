@@ -17,6 +17,7 @@ async def list_templates() -> TemplateListResponse:
             TemplateSummary(
                 id=template.slug,
                 source="builtin",
+                title=template.title,
                 name=template.definition.name,
                 description=template.definition.description,
                 language=template.definition.language,
@@ -39,6 +40,7 @@ async def get_template(template_id: str) -> TemplateDetailResponse:
     return TemplateDetailResponse(
         id=template.slug,
         source="builtin",
+        title=template.title,
         definition=template.definition,
         greetings=template.greetings,
     )

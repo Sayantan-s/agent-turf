@@ -1,5 +1,6 @@
 {
   "order": 3,
+  "title": "Interview Coach",
   "name": "Meera",
   "gender": "female",
   "description": "Runs a mock interview and gives feedback, in English",

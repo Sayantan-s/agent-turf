@@ -16,6 +16,7 @@ class TemplateSummary(BaseModel):
 
     id: str
     source: TemplateSource
+    title: str
     name: str
     description: str
     language: str
@@ -30,6 +31,7 @@ class TemplateListResponse(BaseModel):
 class TemplateDetailResponse(BaseModel):
     id: str
     source: TemplateSource
+    title: str
     definition: AgentDefinition
     greetings: dict[AgentGender, str]
 

@@ -62,6 +62,12 @@ def test_list_templates_returns_templates_in_order_with_builtins() -> None:
     ]
     assert body["templates"][0]["source"] == "builtin"
     assert body["templates"][0]["name"] == "Ayushi"
+    assert [template["title"] for template in body["templates"]] == [
+        "Credit Advisor",
+        "Collections & EMI",
+        "Interview Coach",
+        "IT & HR Helpdesk",
+    ]
     assert set(body["builtins"]) == {"agent_name", "agent_gender", "caller_name", "context"}
 
 
@@ -73,6 +79,7 @@ def test_get_template_detail_and_404() -> None:
     assert detail.status_code == 200
     body = detail.json()
     assert body["id"] == "credit-advisor"
+    assert body["title"] == "Credit Advisor"
     assert "रहा" in body["greetings"]["male"]
     assert "रही" in body["greetings"]["female"]
     assert "end_call" not in body["definition"]["system_prompt"]
