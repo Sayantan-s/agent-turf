@@ -8,9 +8,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.agents.definition import AgentDefinition
+from app.agents.definition import AgentDefinition, Highlight
+from app.agents.render import render_call, resolve_highlights
 from app.agents.templates import load_templates
-from app.prompts.template import extract_variables
+from app.prompts.template import TemplateError, extract_variables
 
 
 def test_loads_credit_advisor_template() -> None:
@@ -52,3 +53,41 @@ def test_load_templates_reads_a_custom_folder(tmp_path: Path) -> None:
     assert list(templates) == ["demo"]
     assert templates["demo"].definition.greeting == "Hi, male {{caller_name}}"
     assert templates["demo"].definition.system_prompt == "You are {{agent_name}}."
+
+
+def test_every_template_renders_against_its_own_sample() -> None:
+    for slug, template in load_templates().items():
+        for gender, greeting in template.greetings.items():
+            definition = template.definition.model_copy(
+                update={"gender": gender, "greeting": greeting}
+            )
+            rendered = render_call(definition, "Rahul", definition.context.sample)
+            assert "Rahul" in rendered.first_message, slug
+            assert "{{" not in rendered.system_instruction, slug
+
+
+def test_render_call_reports_unresolved_from_prompt_and_greeting_together() -> None:
+    definition = AgentDefinition(name="A", system_prompt="{{x}} {{y}}", greeting="{{y}} {{z}}")
+    with pytest.raises(TemplateError) as exc:
+        render_call(definition, "R", {})
+    assert exc.value.unresolved == ["x", "y", "z"]
+
+
+def test_auto_end_call_toggles_tool() -> None:
+    base = AgentDefinition(name="A", system_prompt="p", greeting="g")
+    rendered = render_call(base, "R", {})
+    assert [tool["name"] for tool in rendered.tools or []] == ["end_call"]
+    assert render_call(base.model_copy(update={"auto_end_call": False}), "R", {}).tools is None
+
+
+def test_highlights_resolve_scalars_lists_and_missing_paths() -> None:
+    context = {"a": {"score": "702", "items": [1, 2, 3]}}
+    resolved = resolve_highlights(
+        [
+            Highlight(label="Score", path="a.score"),
+            Highlight(label="Items", path="a.items"),
+            Highlight(label="Gone", path="a.nope.deeper"),
+        ],
+        context,
+    )
+    assert [highlight.value for highlight in resolved] == ["702", [1, 2, 3], None]
