@@ -11,7 +11,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
 from app.errors import register_error_handlers
-from app.routers import context_router, credit_call_router, health_router, interactions_router
+from app.routers import (
+    calls_router,
+    context_router,
+    health_router,
+    interactions_router,
+    templates_router,
+)
 from app.services.context_fetch import create_http_client
 from app.services.gemini import GeminiInteractionsService
 
@@ -55,7 +61,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application.include_router(health_router)
     application.include_router(interactions_router)
-    application.include_router(credit_call_router)
+    application.include_router(templates_router)
+    application.include_router(calls_router)
     application.include_router(context_router)
 
     _mount_frontend_spa(application, resolved_settings)

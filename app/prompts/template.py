@@ -1,6 +1,6 @@
 """`{{ path }}` templates shared by the system prompt and the opening line.
 
-A path is either a built-in value (``user_name``, ``agent_name``, ...) or a dot path into the
+A path is either a built-in value (``caller_name``, ``agent_name``, ...) or a dot path into the
 context JSON, with list indexes as segments (``data.accounts.0.lender``). The frontend mirrors
 these rules in ``frontend/src/features/prompt/template.ts``; keep the two in step.
 """

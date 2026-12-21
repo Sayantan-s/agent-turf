@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agents.templates import get_templates
 from app.config import Settings
 from app.main import create_app
 from app.services import gemini
@@ -68,7 +69,8 @@ def _post_session(server: _FakeGemini):
         )
     )
     with TestClient(app) as client:
-        return client.post("/api/v1/credit-call/sessions", json={"user_name": "Rahul"})
+        definition = get_templates()["credit-advisor"].definition.model_dump(mode="json")
+        return client.post("/api/v1/calls", json={"definition": definition, "caller_name": "Rahul"})
 
 
 def test_spent_quota_fails_at_once_with_geminis_message(
