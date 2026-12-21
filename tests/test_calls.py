@@ -54,7 +54,12 @@ def test_list_templates_returns_templates_in_order_with_builtins() -> None:
     with TestClient(_app(None)) as client:
         body = client.get("/api/v1/templates").json()
 
-    assert body["templates"][0]["id"] == "credit-advisor"
+    assert [template["id"] for template in body["templates"]] == [
+        "credit-advisor",
+        "collections-emi",
+        "interview-coach",
+        "it-hr-helpdesk",
+    ]
     assert body["templates"][0]["source"] == "builtin"
     assert body["templates"][0]["name"] == "Ayushi"
     assert set(body["builtins"]) == {"agent_name", "agent_gender", "caller_name", "context"}

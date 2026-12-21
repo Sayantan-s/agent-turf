@@ -1,0 +1,26 @@
+{
+  "order": 4,
+  "name": "Arjun",
+  "gender": "male",
+  "description": "Answers IT and HR questions for employees, in English",
+  "language": "en-IN",
+  "voice": "Charon",
+  "model": "gemini-live-1",
+  "thinking_level": "minimal",
+  "proactive_audio": false,
+  "auto_end_call": true,
+  "highlights": [
+    {
+      "label": "Department",
+      "path": "employee.department"
+    },
+    {
+      "label": "Leave balance",
+      "path": "leave_balance"
+    },
+    {
+      "label": "Open tickets",
+      "path": "tickets"
+    }
+  ]
+}

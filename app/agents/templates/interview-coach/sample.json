@@ -1,0 +1,49 @@
+{
+  "candidate": {
+    "name": "Rahul",
+    "experience_years": 5,
+    "current_role": "Backend engineer at a mid-size fintech",
+    "skills": [
+      "Python",
+      "PostgreSQL",
+      "AWS",
+      "Kafka"
+    ],
+    "highlights": [
+      "Led migration of the payments ledger to PostgreSQL",
+      "On-call lead for a team of six"
+    ]
+  },
+  "target_role": {
+    "title": "Senior Backend Engineer",
+    "level": "Senior",
+    "company_type": "Consumer internet startup",
+    "focus": [
+      "System design",
+      "Ownership",
+      "Mentoring"
+    ]
+  },
+  "questions": [
+    {
+      "topic": "Introduction",
+      "question": "Walk me through your background and what you're working on now."
+    },
+    {
+      "topic": "System design",
+      "question": "How would you design a rate limiter for a public API that serves millions of requests a day?"
+    },
+    {
+      "topic": "Ownership",
+      "question": "Tell me about a production incident you owned end to end. What did you do?"
+    },
+    {
+      "topic": "Mentoring",
+      "question": "How have you helped a junior engineer grow?"
+    },
+    {
+      "topic": "Motivation",
+      "question": "Why do you want to move to a startup now?"
+    }
+  ]
+}

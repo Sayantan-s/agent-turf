@@ -1,0 +1,58 @@
+{
+  "employee": {
+    "name": "Rahul",
+    "id": "EMP-20418",
+    "department": "Engineering",
+    "manager": "Priya Nair",
+    "location": "Bengaluru",
+    "joined": "2023-04-17"
+  },
+  "leave_balance": {
+    "casual": 4,
+    "sick": 6,
+    "earned": 11,
+    "as_of": "2026-12-22"
+  },
+  "tickets": [
+    {
+      "id": "IT-77421",
+      "title": "Laptop battery drains fast",
+      "status": "In progress",
+      "updated": "2026-12-19",
+      "note": "Replacement battery ordered, expected by 2026-12-27"
+    },
+    {
+      "id": "HR-31208",
+      "title": "Update emergency contact",
+      "status": "Waiting on employee",
+      "updated": "2026-12-15",
+      "note": "Needs the new contact's phone number in the HR portal"
+    }
+  ],
+  "policies": [
+    {
+      "topic": "Leave application",
+      "summary": "Apply in the HR portal under Leave at least two working days ahead for casual and earned leave; your manager approves it."
+    },
+    {
+      "topic": "Sick leave",
+      "summary": "Inform your manager on the day. A doctor's note is needed for more than two consecutive sick days."
+    },
+    {
+      "topic": "Earned leave carry-forward",
+      "summary": "Up to fifteen earned leave days carry forward into the next year; anything above lapses on 31 December."
+    },
+    {
+      "topic": "Password reset",
+      "summary": "Use the self-service reset on the login page. If locked out, call the IT desk from a colleague's phone."
+    },
+    {
+      "topic": "New laptop or accessories",
+      "summary": "Raise an IT ticket in the helpdesk portal; manager approval is needed for anything over the standard kit."
+    },
+    {
+      "topic": "Confidential concerns",
+      "summary": "Harassment or safety concerns go to the confidential ethics line listed on the intranet home page, or directly to the HR business partner."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "order": 3,
+  "name": "Meera",
+  "gender": "female",
+  "description": "Runs a mock interview and gives feedback, in English",
+  "language": "en-IN",
+  "voice": "Kore",
+  "model": "gemini-live-1",
+  "thinking_level": "minimal",
+  "proactive_audio": false,
+  "auto_end_call": true,
+  "highlights": [
+    {
+      "label": "Target role",
+      "path": "target_role.title"
+    },
+    {
+      "label": "Experience (years)",
+      "path": "candidate.experience_years"
+    },
+    {
+      "label": "Questions",
+      "path": "questions"
+    }
+  ]
+}

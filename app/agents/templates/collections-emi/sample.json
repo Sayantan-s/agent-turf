@@ -1,0 +1,47 @@
+{
+  "loan": {
+    "lender": "Sahyog Finance",
+    "product": "Personal loan",
+    "principal": 300000,
+    "emi_amount": 12400,
+    "tenure_months": 30,
+    "emis_paid": 11,
+    "due_day": 5,
+    "repayment_mode": "Auto-debit"
+  },
+  "overdue": {
+    "amount": 24800,
+    "days_past_due": 38,
+    "missed_emis": [
+      {
+        "due_date": "2026-11-05",
+        "amount": 12400,
+        "reason": "Auto-debit bounced: insufficient balance"
+      },
+      {
+        "due_date": "2026-12-05",
+        "amount": 12400,
+        "reason": "Auto-debit bounced: insufficient balance"
+      }
+    ],
+    "bounce_charges": 1180
+  },
+  "payments": [
+    {
+      "date": "2026-10-05",
+      "amount": 12400,
+      "mode": "Auto-debit"
+    },
+    {
+      "date": "2026-09-05",
+      "amount": 12400,
+      "mode": "Auto-debit"
+    },
+    {
+      "date": "2026-08-07",
+      "amount": 12400,
+      "mode": "UPI"
+    }
+  ],
+  "customer_care": "Sahyog Finance customer care, available in the app or on the number printed on the loan agreement"
+}
