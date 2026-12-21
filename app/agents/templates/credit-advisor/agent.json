@@ -1,0 +1,38 @@
+{
+  "order": 1,
+  "name": "Ayushi",
+  "gender": "female",
+  "description": "Explains credit reports and scores, in Hindi",
+  "language": "hi-IN",
+  "voice": "Fola",
+  "model": "gemini-live-1",
+  "thinking_level": "minimal",
+  "proactive_audio": false,
+  "auto_end_call": true,
+  "highlights": [
+    {
+      "label": "Score",
+      "path": "data.credit_report_v3.score"
+    },
+    {
+      "label": "Bureau",
+      "path": "data.credit_report_v3.creditBureau"
+    },
+    {
+      "label": "Last updated",
+      "path": "data.credit_report_v3.lastUpdatedAt"
+    },
+    {
+      "label": "Active accounts",
+      "path": "data.credit_report_v3.account.otherAccounts"
+    },
+    {
+      "label": "Closed accounts",
+      "path": "data.credit_report_v3.account.closedAccounts"
+    },
+    {
+      "label": "Top issues",
+      "path": "data.priority_issues_and_resolution_current_report.top_issues"
+    }
+  ]
+}
